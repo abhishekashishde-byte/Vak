@@ -214,7 +214,7 @@ export default function MeetingMode() {
   const targetRef = useRef(target), meetingModeRef = useRef(meetingMode), startedAtRef = useRef(Number(saved.startedAt) || 0)
   const originalTextRef = useRef(clean(saved.originalText)), translatedTextRef = useRef(clean(saved.translatedText))
   const originalBufferRef = useRef(''), translatedBufferRef = useRef(''), transcriptionItemsRef = useRef(new Map()), transcriptionOrderRef = useRef([])
-  const commitTimerRef = useRef(null), commitWaitsRef = useRef(0), translationPaneRef = useRef(null), hearingPaneRef = useRef(null), audioPlayerRef = useRef(null)
+  const liveCommitIntervalRef = useRef(null), commitTimerRef = useRef(null), commitWaitsRef = useRef(0), translationPaneRef = useRef(null), hearingPaneRef = useRef(null), audioPlayerRef = useRef(null)
 
   const active = ['connecting', 'listening', 'recovering', 'paused'].includes(sessionState)
   const processing = ['transcribing', 'preparing'].includes(notesStatus)
@@ -434,7 +434,7 @@ export default function MeetingMode() {
       if (transcript) { const value = appendText(originalTextRef.current, transcript); originalTextRef.current = value; setOriginalText(value) }
       originalBufferRef.current = ''; setLiveOriginal(''); return
     }
-    if (type === 'error' || type === 'session.error') setError(event.error?.message || 'Live transcription was interrupted.')
+    if ((type === 'error' || type === 'session.error') && event.error?.code !== 'input_audio_buffer_commit_empty') setError(event.error?.message || 'Live transcription was interrupted.')
   }
 
   const getMeetingStream = async () => {
@@ -474,6 +474,8 @@ export default function MeetingMode() {
   }
 
   const closeRealtime = saveLive => {
+    clearInterval(liveCommitIntervalRef.current)
+    liveCommitIntervalRef.current = null
     clearCommitTimer(); if (saveLive && meetingModeRef.current === 'translate') commitCurrentTranslationSpeech(true)
     try { dataChannelRef.current?.close() } catch {}; dataChannelRef.current = null
     try { peerRef.current?.close() } catch {}; peerRef.current = null
@@ -564,6 +566,11 @@ export default function MeetingMode() {
     const tokenResponse = await fetch('/api/realtime-token', { method: 'POST', headers, body: JSON.stringify({ mode: 'transcription', languages: ['en', 'de', 'hi'], keywords: hints.keywords, context: hints.context, quotaSessionId: quotaSessionRef.current }) }), tokenData = await tokenResponse.json()
     if (!tokenResponse.ok || !tokenData?.value) throw new Error(tokenData?.error || 'Could not start live transcription.')
     await connectPeer({ stream, token: tokenData.value, onEvent: handleTranscriptionEvent })
+    liveCommitIntervalRef.current = setInterval(() => {
+      if (activeRef.current && !pausedRef.current && peerRef.current?.connectionState === 'connected') {
+        sendRealtime({ type: 'input_audio_buffer.commit' })
+      }
+    }, 8000)
   }
 
   const startMeeting = async () => {
