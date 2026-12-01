@@ -31,7 +31,7 @@ test('long recordings produce complete WAV files below the request limit', async
   }
 })
 
-test('live capture opens a new container at the size limit and flushes the final part', async () => {
+for (const limit of ['size', 'duration']) test(`live capture rolls over at the ${limit} limit and flushes the final part`, async () => {
   class Recorder extends EventTarget {
     mimeType = 'audio/webm'
     state = 'inactive'
@@ -53,7 +53,7 @@ test('live capture opens a new container at the size limit and flushes the final
     const recorder = new Recorder()
     recorders.push(recorder)
     return recorder
-  }, part => parts.push(part), { maxBytes: 6, now: () => time })
+  }, part => parts.push(part), { maxBytes: limit === 'size' ? 6 : 100, maxDurationMs: limit === 'duration' ? 2000 : 300000, now: () => time })
 
   recorders[0].data('abc')
   assert.equal(recorders.length, 1)

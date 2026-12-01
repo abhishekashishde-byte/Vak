@@ -108,7 +108,7 @@ export default async function handler(req, res) {
       form.append('file', new Blob([bytes], { type: resolvedMime }), isMeeting ? `ana-meeting.${ext}` : `ana-briefing.${ext}`)
       form.append('model', model)
       form.append('response_format', responseFormat)
-      if (prompt) form.append('prompt', prompt)
+      if (prompt && !diarize) form.append('prompt', prompt)
       if (diarize) form.append('chunking_strategy', 'auto')
 
       const response = await fetch('https://api.openai.com/v1/audio/transcriptions', {

@@ -28,8 +28,8 @@ function encodeWav(buffer, start, end) {
   return new Blob([bytes], { type: 'audio/wav' })
 }
 
-export async function* meetingAudioParts(recording, maxBytes) {
-  if (recording.size <= maxBytes) {
+export async function* meetingAudioParts(recording, maxBytes, { forceWav = false } = {}) {
+  if (!forceWav && recording.size <= maxBytes) {
     yield { audio: recording, offset: 0 }
     return
   }
@@ -44,7 +44,7 @@ export async function* meetingAudioParts(recording, maxBytes) {
 }
 
 // Each MediaRecorder instance writes its own playable container.
-export function startMeetingAudioCapture(createRecorder, onPart, { maxBytes = 22_000_000, now = () => performance.now() } = {}) {
+export function startMeetingAudioCapture(createRecorder, onPart, { maxBytes = 22_000_000, maxDurationMs = 300_000, now = () => performance.now() } = {}) {
   const startedAt = now()
   const pending = []
   let current
@@ -54,7 +54,8 @@ export function startMeetingAudioCapture(createRecorder, onPart, { maxBytes = 22
   function startPart() {
     const recorder = createRecorder()
     const pieces = []
-    const offset = (now() - startedAt) / 1000
+    const partStartedAt = now()
+    const offset = (partStartedAt - startedAt) / 1000
     let bytes = 0
     let report = true
     const stopped = new Promise(resolve => {
@@ -73,7 +74,7 @@ export function startMeetingAudioCapture(createRecorder, onPart, { maxBytes = 22
       if (!data?.size || !report || cancelled) return
       pieces.push(data)
       bytes += data.size
-      if (bytes < maxBytes || current !== part || recorder.state !== 'recording' || failure) return
+      if ((bytes < maxBytes && now() - partStartedAt < maxDurationMs) || current !== part || recorder.state !== 'recording' || failure) return
       try {
         current = startPart()
         recorder.stop()
