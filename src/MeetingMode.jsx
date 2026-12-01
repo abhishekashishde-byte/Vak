@@ -638,11 +638,20 @@ export default function MeetingMode() {
   }
 
   const transcribeRecording = async (blob, storedPath = '', allowSilence = false) => {
+    try {
+      return await transcribeAudioParts(blob, storedPath, allowSilence)
+    } catch (error) {
+      if (!/audio file processing failed|invalid audio|unsupported (audio|file) format/i.test(error.message) || blob?.size > MAX_FINAL_AUDIO_BYTES) throw error
+      return transcribeAudioParts(blob, '', allowSilence, true)
+    }
+  }
+
+  const transcribeAudioParts = async (blob, storedPath, allowSilence, forceWav = false) => {
     if (!blob?.size) throw new Error('No meeting audio was captured.')
     const transcripts = [], segments = []
     let cleanupError = ''
-    const split = blob.size > MAX_FINAL_AUDIO_BYTES
-    for await (const { audio, offset } of meetingAudioParts(blob, MAX_FINAL_AUDIO_BYTES)) {
+    const split = forceWav || blob.size > MAX_FINAL_AUDIO_BYTES
+    for await (const { audio, offset } of meetingAudioParts(blob, MAX_FINAL_AUDIO_BYTES, { forceWav })) {
       const existingPath = !split && storedPath
       const path = existingPath || await uploadMeetingAudio(audio)
       try {
