@@ -5,7 +5,12 @@
   "base_commit": "4956bd51a7c13fd3bc48f322eedbb03d1f80a90f",
   "delivery_policy": "One final combined APK only after all six stages pass; no intermediate APK delivery",
   "next_stage": 5,
-  "lease": null,
+  "lease": {
+    "owner": "voice-background-2026-12-05T16:33:44.457Z",
+    "started_at": "2026-12-05T16:33:44.457Z",
+    "heartbeat_at": "2026-12-05T16:33:44.457Z",
+    "note": "User prioritized poor dictation recognition and requested GIF/video moving backgrounds. Investigate stage-5 voice; add animated-background acceptance without declaring later stages complete."
+  },
   "automation_id": "Automation_a8ceadf460c08191900197ae35a6b035",
   "stages": [
     {
@@ -309,13 +314,14 @@
     {
       "number": 5,
       "title": "Offline writing and voice",
-      "status": "pending",
+      "status": "in_progress",
       "acceptance": [
         "Working local grammar/correction, Formal/Casual/Concise rewrite and translation adapters with truthful device/language/model capability checks",
         "On-device dictation and punctuation; strict offline mode prevents network recognizer fallback and cloud cleanup",
         "Optional first-use in-app model downloads, licensed sources and secure download validation; one app installation",
         "Preserve clearly labelled optional cloud tools; avoid inert buttons, pretend offline processing or unverified universal capability claims",
-        "Verify local runtime can operate from a keyboard service on supported hardware; record actual resource/latency/quality results and blockers"
+        "Verify local runtime can operate from a keyboard service on supported hardware; record actual resource/latency/quality results and blockers",
+        "User-priority dictation reliability: explicit spoken language/provider status, preserve partial/final speech across sessions and cancellation, prevent stale results or misleading success; validate with recognizer/session tests and record real-audio accuracy limits"
       ],
       "validation": [],
       "blocking_reason": null
@@ -330,7 +336,8 @@
         "Regression checks across messaging/email/browser fields, app/field changes, passwords/incognito/private apps, offline/network use and migrations",
         "All stage acceptance checks passed; no silent feature omissions or unsupported claims",
         "Verify signing certificate against latest saved Ana-Keyboard-Safe.apk and stable signing cache; preserve existing installation/data where compatible",
-        "Increment app version once for final release, build one combined APK, save durably and deliver only after validation; do not send intermediate APKs"
+        "Increment app version once for final release, build one combined APK, save durably and deliver only after validation; do not send intermediate APKs",
+        "User-selected animated GIF or video keyboard background, muted and looping, readable keys, lifecycle/battery-safe pause/resume, safe file handling, static fallback and regression checks"
       ],
       "validation": [],
       "blocking_reason": null

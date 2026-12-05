@@ -21,3 +21,9 @@ Latest saved APK: `Ana-Keyboard-Safe.apk`, Library ID `libfile_ab1dda25d2708191a
 ## Clipboard capacity addition (5 December 2026)
 
 The user requested larger clipboard entries. Stage 4 raises stored and quick-paste payloads from 800 to 20,000 Unicode characters per entry (20 entries total), preserves whitespace and multiline text, and discloses the limit in settings. This stays part of the one combined final APK; no intermediate APK delivery.
+
+## Voice and moving-background addition (5 December 2026)
+
+The user reports that the current dictation understands very little. Investigate the recognizer/language/audio-session path, prioritize actual recognition reliability, expose supported on-device versus optional online behaviour, preserve raw transcription when cleanup fails, and do not claim acoustic accuracy without real-audio evidence. Keep strict offline mode free of network recognizer fallback.
+
+The user also requests a moving keyboard background selected from an animated GIF or video. Support muted looping playback with readable keys, pause while hidden/detached, validated private local imports and a safe static fallback. Direct GIF/video playback is acceptable; avoid unnecessary video-to-GIF conversion. Include this in the combined final APK only and retain the complete six-stage checklist.
