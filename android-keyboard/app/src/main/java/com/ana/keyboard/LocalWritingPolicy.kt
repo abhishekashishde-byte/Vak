@@ -16,7 +16,7 @@ object LocalWritingPolicy {
         val destination = this.language(target) ?: error("Local translation supports English and German only.")
         require(!text.contains("<|")) { "This text contains model control markers; local writing is unavailable for it." }
         val instruction = if (action == Action.TRANSLATE && destination == "German") {
-            "Übersetze den folgenden Text vollständig ins Deutsche. Gib nur die deutsche Übersetzung aus."
+            "Translate the $source text into German. Übersetze den folgenden Text vollständig ins Deutsche. Gib nur die deutsche Übersetzung aus."
         } else if (source == "German" && action != Action.TRANSLATE) when (action) {
             Action.CORRECT -> "Korrigiere Grammatik, Rechtschreibung und Zeichensetzung des folgenden deutschen Textes. Behalte Inhalt und Sprache bei."
             Action.FORMAL -> "Formuliere den folgenden deutschen Text höflich und formell. Behalte die Aussage bei. Ergänze keine Anrede und keine neuen Fakten."
