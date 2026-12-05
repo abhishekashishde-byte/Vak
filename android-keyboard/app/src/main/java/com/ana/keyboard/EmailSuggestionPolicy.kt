@@ -11,8 +11,8 @@ object EmailSuggestionPolicy {
     )
 
     fun normalizeEmail(value: String): String? {
-        val clean = value.trim().trim('<', '>', '(', ')', '[', ']', '{', '}', ',', ';').take(254)
-        if (clean.length < 6 || clean.count { it == '@' } != 1) return null
+        val clean = value.trim().trim('<', '>', '(', ')', '[', ']', '{', '}', ',', ';')
+        if (clean.length !in 6..254 || clean.count { it == '@' } != 1) return null
         if (!EMAIL_REGEX.matches(clean)) return null
         return clean
     }
@@ -37,3 +37,4 @@ object EmailSuggestionPolicy {
         return text.takeLast(320).takeLastWhile { TOKEN_CHARS.indexOf(it) >= 0 }
     }
 }
+

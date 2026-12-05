@@ -172,6 +172,11 @@ object KeyboardPrefs {
         }
     }
 
+    fun entitySuggestionsEnabled(context: Context): Boolean = prefs(context).getBoolean("entity_suggestions", true)
+    fun setEntitySuggestionsEnabled(context: Context, enabled: Boolean) { prefs(context).edit().putBoolean("entity_suggestions", enabled).apply() }
+    fun inlineAutofillEnabled(context: Context): Boolean = prefs(context).getBoolean("inline_autofill", true)
+    fun setInlineAutofillEnabled(context: Context, enabled: Boolean) { prefs(context).edit().putBoolean("inline_autofill", enabled).apply() }
+
     fun baseUrl(context: Context): String =
         prefs(context).getString(KEY_BASE_URL, DEFAULT_BASE_URL)?.trim().orEmpty().ifBlank { DEFAULT_BASE_URL }
     fun setBaseUrl(context: Context, value: String) = prefs(context).edit().putString(KEY_BASE_URL, value.trim().trimEnd('/')).apply()
@@ -599,8 +604,10 @@ object KeyboardPrefs {
         if (sync && key.isNotBlank()) KeyboardLearningSync.recordShortcut(context, badge, key, null, true)
     }
 
+    fun clearRememberedEmails(context: Context) { learningPrefs(context).edit().remove(KEY_SAVED_EMAILS).apply() }
+
     fun learnedEmails(context: Context): List<LearnedEmail> {
-        if (incognitoEnabled(context)) return emptyList()
+        if (incognitoEnabled(context) || KeyboardPrivacySession.protectedInput || !entitySuggestionsEnabled(context)) return emptyList()
         val raw = learningPrefs(context).getString(KEY_SAVED_EMAILS, "[]") ?: "[]"
         return try {
             val array = JSONArray(raw)
@@ -619,7 +626,7 @@ object KeyboardPrefs {
     }
 
     fun rememberEmail(context: Context, email: String) {
-        if (incognitoEnabled(context)) return
+        if (incognitoEnabled(context) || KeyboardPrivacySession.protectedInput || !entitySuggestionsEnabled(context)) return
         val clean = EmailSuggestionPolicy.normalizeEmail(email) ?: return
         val now = System.currentTimeMillis()
         val existing = learnedEmails(context)
@@ -650,7 +657,7 @@ object KeyboardPrefs {
     }
 
     fun emailSuggestions(context: Context, prefix: String, max: Int = 3): List<String> {
-        if (incognitoEnabled(context)) return emptyList()
+        if (incognitoEnabled(context) || KeyboardPrivacySession.protectedInput || !entitySuggestionsEnabled(context)) return emptyList()
         val cleanPrefix = prefix.trim().lowercase().take(160)
         return learnedEmails(context)
             .asSequence()
@@ -974,4 +981,5 @@ object KeyboardPrefs {
         return uri to mime
     }
 }
+
 

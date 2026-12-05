@@ -419,8 +419,25 @@ class MainActivity : Activity() {
         currentScreen = "typing"
         val root = page("Typing")
         root.addView(section("Saved form suggestions"))
+        root.addView(switchRow("Saved email and address suggestions", "Offer complete saved values independently of ordinary word predictions. New values can be saved with a chip above the keys.", KeyboardPrefs.entitySuggestionsEnabled(this)) {
+            KeyboardPrefs.setEntitySuggestionsEnabled(this, it)
+        })
+        root.addView(switchRow("System Autofill chips", "Show suggestions supplied by the phone's Autofill provider on Android 11+. Provider availability and supported fields vary. Ana does not read or store the provider's suggestion views.", KeyboardPrefs.inlineAutofillEnabled(this)) {
+            KeyboardPrefs.setInlineAutofillEnabled(this, it)
+        })
+        root.addView(switchRow("Remember phone fields", "Opt in to local phone-number memory for recognized phone fields. Private/OTP fields remain excluded.", FormMemory.sensitiveEntityEnabled(this, "phone")) {
+            FormMemory.setSensitiveEntityEnabled(this, "phone", it)
+        })
+        root.addView(switchRow("Remember IBAN fields", "Opt in to encrypted local suggestions for recognized IBAN fields. Values must pass a format/checksum check.", FormMemory.sensitiveEntityEnabled(this, "iban")) {
+            FormMemory.setSensitiveEntityEnabled(this, "iban", it)
+        })
+        root.addView(infoCard("Save for next time", "Pause after entering a complete email/address and tap its Save chip. Existing email learning remains available; automatic address learning uses the switch below. Complete addresses keep line breaks and can also supply street, German postcode and city suggestions."))
         root.addView(switchRow("Remember address fields", "Optional, local-only: remember street, city and postal code values you enter in recognized form fields. Never learn from passwords or private fields.", FormMemory.enabled(this)) {
             FormMemory.setEnabled(this, it)
+        })
+        root.addView(actionCard("Clear saved email suggestions") {
+            KeyboardPrefs.clearRememberedEmails(this)
+            Toast.makeText(this, "Saved email suggestions cleared", Toast.LENGTH_SHORT).show()
         })
         root.addView(actionCard("Clear saved form values") {
             FormMemory.clear(this)
@@ -1085,4 +1102,5 @@ class MainActivity : Activity() {
         private const val REQUEST_BACKGROUND = 44
     }
 }
+
 

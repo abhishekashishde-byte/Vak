@@ -28,6 +28,8 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InlineSuggestionsRequest
+import android.view.inputmethod.InlineSuggestionsResponse
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputContentInfo
 import android.widget.Button
@@ -42,6 +44,9 @@ import java.util.concurrent.Executors
 
 class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     private lateinit var keyboard: AnaKeyboardView
+    private lateinit var entitySession: EntityInputSession
+    private var pendingEntitySave: EntityPolicy.Candidate? = null
+    private var inlineAutofill: InlineAutofillController? = null
     private lateinit var emojiPanel: EmojiPanelView
     private lateinit var clipboardPanel: ClipboardPanelView
     private lateinit var translationPicker: TranslationLanguagePickerView
@@ -172,12 +177,13 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         completeVoiceRecognition("", fromTimeout = true)
     }
 
-    private enum class SuggestionKind { WORD, NEXT_WORD, EMAIL, FORM, IMAGE, EMOJI, CLIPBOARD }
+    private enum class SuggestionKind { WORD, NEXT_WORD, IMAGE, EMOJI, CLIPBOARD, ENTITY, SAVE_ENTITY }
     private data class SuggestionEntry(
         val label: String,
         val value: String,
         val kind: SuggestionKind,
-        val mimeType: String = ""
+        val mimeType: String = "",
+        val entityCategory: String = ""
     )
 
     private data class AutoCorrectionRecord(val original: String, val corrected: String)
@@ -214,7 +220,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         typingIdleSawLetter = false
         typingIdleSawPunctuation = false
 
-        if (cachedWordSuggestionsEnabled && !isSensitiveField()) {
+        if (!isSensitiveField() && !KeyboardPrefs.incognitoEnabled(this)) {
             showTypedWordCandidate()
             requestSuggestionsSoon()
         } else {
@@ -235,20 +241,13 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     }
 
     private val suggestionRunnable = Runnable {
-        if (!cachedWordSuggestionsEnabled || isSensitiveField()) {
+        if (isSensitiveField() || KeyboardPrefs.incognitoEnabled(this)) {
             clearSuggestions()
             return@Runnable
         }
-
-        val formEntries = formSuggestionEntries()
-        if (formEntries.isNotEmpty()) {
-            showEntries(formEntries)
-            return@Runnable
-        }
-        val emailPrefix = currentEmailPrefix()
-        if (emailPrefix != null) {
-            val entries = emailSuggestionEntries(emailPrefix)
-            if (entries.isEmpty()) clearSuggestions() else showEntries(entries)
+        if (showEntitySuggestions()) return@Runnable
+        if (!cachedWordSuggestionsEnabled) {
+            showEntries(listOfNotNull(clipboardQuickEntry()))
             return@Runnable
         }
 
@@ -310,6 +309,8 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
 
     override fun onCreate() {
         super.onCreate()
+        entitySession = EntityInputSession(this)
+        if (Build.VERSION.SDK_INT >= 30) inlineAutofill = InlineAutofillController(this)
         KeyboardPrefs.preparePrivateStorage(this)
         SecurePreferences.addStateListener(privateStorageChanged)
         CloudActivity.addListener(cloudActivityChanged)
@@ -396,7 +397,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
             targetButton = Button(this).apply { visibility = View.GONE }
         }
 
-        if (KeyboardPrefs.wordSuggestionsEnabled(this)) {
+        run {
             val suggestionStrip = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
@@ -416,7 +417,20 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
                 suggestionButtons += cell
                 suggestionStrip.addView(cell, LinearLayout.LayoutParams(0, dp(38), 1f))
             }
-            root.addView(suggestionStrip, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40)))
+            val stripFrame = FrameLayout(this)
+            stripFrame.addView(suggestionStrip, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40)))
+            val inlineRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            val inlineScroll = HorizontalScrollView(this).apply {
+                isHorizontalScrollBarEnabled = false
+                visibility = View.GONE
+                addView(inlineRow)
+            }
+            stripFrame.addView(inlineScroll, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40)))
+            inlineAutofill?.bind(inlineRow) { active ->
+                inlineScroll.visibility = if (active) View.VISIBLE else View.GONE
+                suggestionStrip.visibility = if (active) View.GONE else View.VISIBLE
+            }
+            root.addView(stripFrame, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40)))
         }
 
         correctionPreviewText = TextView(this).apply {
@@ -594,9 +608,13 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     }
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
+        finishEntitySession()
         super.onStartInput(attribute, restarting)
+        inlineAutofill?.newSession()
         wordDelete = null
         KeyboardPrivacySession.protectedInput = isSensitiveField()
+        if (isSensitiveField() || KeyboardPrefs.incognitoEnabled(this)) pendingEntitySave = null
+        if (::entitySession.isInitialized) entitySession.start(attribute, currentInputConnection, isSensitiveField())
         capsLock = false
         lastSpaceTap = 0L
         pendingDelimitedWord = null
@@ -621,6 +639,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         KeyboardPrivacySession.protectedInput = isSensitiveField()
+        if (!entitySession.boundTo(currentInputConnection)) entitySession.start(info, currentInputConnection, isSensitiveField())
         composingBuffer.clear()
         localCompositionActive = false
         stopVoiceTyping(false)
@@ -647,10 +666,21 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     }
 
     override fun onFinishInput() {
-        currentInputConnection?.let { rememberEmailAtCursor(it); rememberFormField(it) }
+        finishEntitySession()
+        inlineAutofill?.newSession()
         KeyboardPrivacySession.protectedInput = false
         super.onFinishInput()
     }
+
+    private fun finishEntitySession() {
+        if (::entitySession.isInitialized) entitySession.finish(isSensitiveField())?.let { pendingEntitySave = it }
+    }
+
+    override fun onCreateInlineSuggestionsRequest(uiExtras: Bundle): InlineSuggestionsRequest? =
+        if (Build.VERSION.SDK_INT >= 30) try { inlineAutofill?.request(uiExtras) } catch (_: Exception) { null } else null
+
+    override fun onInlineSuggestionsResponse(response: InlineSuggestionsResponse): Boolean =
+        if (Build.VERSION.SDK_INT >= 30) try { inlineAutofill?.receive(response.inlineSuggestions) == true } catch (_: Exception) { false } else false
 
     private fun applyKeyboardSizing() {
         if (::contentHost.isInitialized) {
@@ -702,6 +732,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         candidatesEnd: Int
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        if (oldSelStart != newSelStart || oldSelEnd != newSelEnd) requestSuggestionsSoon()
         // If the editor/user moved out of Ana's composing region, do not let the
         // next key replace stale text somewhere else in the document.
         if (!composingBuffer.isEmpty && candidatesStart < 0) {
@@ -978,6 +1009,10 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         if (code != "BACKSPACE" && code != "SPACE") lastAutoCorrection = null
 
         val connection = currentInputConnection ?: return
+        if (code.length == 1 || code in setOf("SPACE", "ENTER", "BACKSPACE")) {
+            entitySession.noteEdit()
+            pendingEntitySave = null
+        }
         when (code) {
             "SHIFT" -> handleShift()
             "SYMBOLS" -> {
@@ -1051,39 +1086,61 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         }
     }
 
-    private fun formSuggestionEntries(): List<SuggestionEntry> {
-        if (isSensitiveField() || KeyboardPrefs.incognitoEnabled(this)) return emptyList()
-        val category = FormMemory.category(currentInputEditorInfo) ?: return emptyList()
-        val prefix = currentInputConnection?.getTextBeforeCursor(160, 0)?.toString().orEmpty()
-        if (prefix.length > 120 || '\n' in prefix) return emptyList()
-        return FormMemory.suggestions(this, category, prefix)
-            .map { SuggestionEntry(it, it, SuggestionKind.FORM) }
+    private fun showEntitySuggestions(): Boolean {
+        if (isSensitiveField() || KeyboardPrefs.incognitoEnabled(this) || !KeyboardPrefs.entitySuggestionsEnabled(this)) return false
+        val connection = currentInputConnection ?: return false
+        entitySession.refresh(false)?.let { pendingEntitySave = it }
+        val category = FormMemory.category(currentInputEditorInfo)
+        val emailPrefix = currentEmailPrefix()
+        val entries = mutableListOf<SuggestionEntry>()
+        if (category != null && category != "email") {
+            val prefix = connection.getTextBeforeCursor(513, 0)?.toString().orEmpty()
+            FormMemory.suggestions(this, category, prefix).forEach {
+                entries += SuggestionEntry(it.replace('\n', ' '), it, SuggestionKind.ENTITY, entityCategory = category)
+            }
+        } else if (emailPrefix != null) {
+            KeyboardPrefs.emailSuggestions(this, emailPrefix, 3).forEach {
+                entries += SuggestionEntry(it, it, SuggestionKind.ENTITY, entityCategory = "email")
+            }
+        }
+        val candidate = pendingEntitySave
+        if (candidate != null) {
+            val saved = if (candidate.category == "email") KeyboardPrefs.learnedEmails(this).any { it.address.equals(candidate.value, true) }
+                else FormMemory.contains(this, candidate.category, candidate.value)
+            if (!saved) {
+                val preview = candidate.value.replace('\n', ' ').take(18)
+                entries.add(0, SuggestionEntry("Save $preview?", candidate.value, SuggestionKind.SAVE_ENTITY, entityCategory = candidate.category))
+            }
+        }
+        if (entries.isNotEmpty() || category != null || emailPrefix != null) {
+            showEntries(entries.take(3))
+            return true
+        }
+        return false
     }
 
     private fun rememberFormField(connection: InputConnection) {
-        if (isSensitiveField() || KeyboardPrefs.incognitoEnabled(this)) return
+        if (isSensitiveField() || KeyboardPrefs.incognitoEnabled(this) || !KeyboardPrefs.entitySuggestionsEnabled(this)) return
         val category = FormMemory.category(currentInputEditorInfo) ?: return
-        val before = connection.getTextBeforeCursor(160, 0)?.toString().orEmpty()
-        if ('\n' !in before) FormMemory.remember(this, category, before)
+        if (category == "email") return
+        EntityEditor.readField(connection)?.let { FormMemory.remember(this, category, it) }
     }
 
     private fun currentEmailPrefix(): String? {
-        if (isSensitiveField() || KeyboardPrefs.incognitoEnabled(this)) return null
+        if (isSensitiveField() || KeyboardPrefs.incognitoEnabled(this) || !KeyboardPrefs.entitySuggestionsEnabled(this)) return null
         val before = currentInputConnection?.getTextBeforeCursor(320, 0)?.toString().orEmpty()
-        return EmailSuggestionPolicy.prefixAtCursor(before, isEmailField())
-    }
-
-    private fun emailSuggestionEntries(prefix: String? = currentEmailPrefix()): List<SuggestionEntry> {
-        val cleanPrefix = prefix ?: return emptyList()
-        return KeyboardPrefs.emailSuggestions(this, cleanPrefix, 3)
-            .map { SuggestionEntry(it, it, SuggestionKind.EMAIL) }
+        EmailSuggestionPolicy.prefixAtCursor(before, isEmailField())?.let { return it }
+        val token = before.takeLastWhile(EntityEditor::emailCharacter)
+        return token.takeIf { it.length >= 2 && KeyboardPrefs.emailSuggestions(this, it, 1).isNotEmpty() }
     }
 
     private fun rememberEmailAtCursor(connection: InputConnection) {
-        if (isSensitiveField() || KeyboardPrefs.incognitoEnabled(this)) return
-        val before = connection.getTextBeforeCursor(320, 0)?.toString().orEmpty()
-        val email = EmailSuggestionPolicy.emailAtCursor(before) ?: return
-        KeyboardPrefs.rememberEmail(this, email)
+        if (isSensitiveField() || KeyboardPrefs.incognitoEnabled(this) || !KeyboardPrefs.entitySuggestionsEnabled(this)) return
+        val category = FormMemory.category(currentInputEditorInfo)
+        if (category != null && category != "email") return
+        val value = if (category == "email") EntityEditor.readField(connection)?.let(EmailSuggestionPolicy::normalizeEmail)
+            else EntityEditor.emailAtCursor(connection)
+        if (value != null) KeyboardPrefs.rememberEmail(this, value)
     }
 
     private fun currentWord(): String? {
@@ -1093,14 +1150,8 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     }
 
     private fun showTypedWordCandidate() {
-        if (!KeyboardPrefs.wordSuggestionsEnabled(this) || isSensitiveField() || suggestionButtons.isEmpty()) return
-
-        val emailPrefix = currentEmailPrefix()
-        if (emailPrefix != null) {
-            val entries = emailSuggestionEntries(emailPrefix)
-            if (entries.isEmpty()) clearSuggestions() else showEntries(entries)
-            return
-        }
+        if (isSensitiveField() || KeyboardPrefs.incognitoEnabled(this) || suggestionButtons.isEmpty()) return
+        if (showEntitySuggestions() || !KeyboardPrefs.wordSuggestionsEnabled(this)) return
 
         val word = currentWord()
         if (word.isNullOrBlank()) {
@@ -1171,7 +1222,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
 
     private fun requestSuggestionsSoon() {
         mainHandler.removeCallbacks(suggestionRunnable)
-        if (!cachedWordSuggestionsEnabled || isSensitiveField()) {
+        if (isSensitiveField() || KeyboardPrefs.incognitoEnabled(this)) {
             clearSuggestions()
             return
         }
@@ -1451,6 +1502,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     }
 
     private fun handleSuggestionResult(word: String, suggestions: List<String>, looksLikeTypo: Boolean) {
+        if (showEntitySuggestions()) return
         if (isSensitiveField() || KeyboardPrefs.incognitoEnabled(this) || currentEmailPrefix() != null) return
         val delimited = pendingDelimitedWord
         if (delimited != null && delimited.equals(word, ignoreCase = true) && looksLikeTypo) {
@@ -1484,6 +1536,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     }
 
     private fun handleNextWordResult(previous: String, suggestions: List<String>) {
+        if (showEntitySuggestions() || KeyboardPrefs.incognitoEnabled(this)) return
         if (currentEmailPrefix() != null) return
         if (isSensitiveField() || !cachedWordSuggestionsEnabled) return
         val currentPrevious = currentWord() ?: lastCompletedWord()
@@ -1509,11 +1562,11 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
                 when (it.kind) {
                     SuggestionKind.CLIPBOARD -> "Paste " + it.value.take(40)
                     SuggestionKind.IMAGE -> "Paste image from clipboard"
-                    SuggestionKind.EMAIL -> "Email suggestion " + it.value
-                    SuggestionKind.FORM -> "Saved form value " + it.value
                     SuggestionKind.EMOJI -> "Insert emoji " + it.value
                     SuggestionKind.NEXT_WORD -> "Next word " + it.value
                     SuggestionKind.WORD -> "Word suggestion " + it.value
+                    SuggestionKind.ENTITY -> "Fill saved " + it.entityCategory + ": " + it.value
+                    SuggestionKind.SAVE_ENTITY -> "Save " + it.entityCategory + " for next time: " + it.value
                 }
             } ?: "Empty suggestion"
         }
@@ -1524,6 +1577,29 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         val connection = currentInputConnection ?: return
         vibrateSuggestionTap()
         when (entry.kind) {
+            SuggestionKind.SAVE_ENTITY -> {
+                if (isSensitiveField() || KeyboardPrefs.incognitoEnabled(this) || !KeyboardPrefs.entitySuggestionsEnabled(this)) return
+                if (entry.entityCategory == "email") KeyboardPrefs.rememberEmail(this, entry.value)
+                else FormMemory.remember(this, entry.entityCategory, entry.value, explicit = true)
+                val saved = if (entry.entityCategory == "email") KeyboardPrefs.learnedEmails(this).any { it.address.equals(entry.value, true) }
+                    else FormMemory.contains(this, entry.entityCategory, entry.value)
+                if (saved) pendingEntitySave = null
+                showStatus(if (saved) "Saved locally for next time" else "Could not save — check personal memory settings")
+                requestSuggestionsSoon()
+            }
+            SuggestionKind.ENTITY -> {
+                if (isSensitiveField() || KeyboardPrefs.incognitoEnabled(this) || !KeyboardPrefs.entitySuggestionsEnabled(this) || !FormMemory.categoryAllowed(this, entry.entityCategory)) return
+                val category = FormMemory.category(currentInputEditorInfo)
+                if (category != null && category != entry.entityCategory) return
+                finishLocalComposition(connection)
+                if (EntityEditor.replace(connection, entry.value, wholeField = category != null)) {
+                    if (entry.entityCategory == "email") KeyboardPrefs.rememberEmail(this, entry.value)
+                    else FormMemory.remember(this, entry.entityCategory, entry.value, explicit = true)
+                    pendingEntitySave = null
+                    clearSuggestions()
+                    refreshShiftFromEditor()
+                }
+            }
             SuggestionKind.WORD -> applyWordSuggestion(entry.value)
             SuggestionKind.NEXT_WORD -> {
                 finishLocalComposition(connection)
@@ -1536,22 +1612,6 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
                 clearSuggestions()
                 refreshShiftFromEditor()
                 if (cachedAutoSpaceSuggestion) requestSuggestionsSoon()
-            }
-            SuggestionKind.FORM -> {
-                val existing = connection.getTextBeforeCursor(160, 0)?.toString().orEmpty()
-                finishLocalComposition(connection)
-                if (existing.isNotEmpty()) connection.deleteSurroundingText(existing.length, 0)
-                connection.commitText(entry.value, 1)
-                clearSuggestions()
-            }
-            SuggestionKind.EMAIL -> {
-                val prefix = currentEmailPrefix().orEmpty()
-                finishLocalComposition(connection)
-                if (prefix.isNotEmpty()) connection.deleteSurroundingText(prefix.length, 0)
-                connection.commitText(entry.value, 1)
-                KeyboardPrefs.rememberEmail(this, entry.value)
-                clearSuggestions()
-                refreshShiftFromEditor()
             }
             SuggestionKind.IMAGE -> {
                 finishLocalComposition(connection)
@@ -2040,6 +2100,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         if (!::status.isInitialized) return
         val privateField = isSensitiveField()
         val incognito = KeyboardPrefs.incognitoEnabled(this)
+        if (privateField || incognito) pendingEntitySave = null
         val appAllowed = isAppAiAllowed()
         KeyboardPrivacySession.protectedInput = privateField
         if (::keyboard.isInitialized) keyboard.setLearningAllowed(
@@ -2778,6 +2839,8 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     }
 
     override fun onDestroy() {
+        finishEntitySession()
+        inlineAutofill?.newSession()
         cancelPendingGlide()
         stopVoiceTyping(false)
         voiceSessionId += 1
@@ -2798,4 +2861,5 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         private val STATUS_TOKEN = Any()
     }
 }
+
 

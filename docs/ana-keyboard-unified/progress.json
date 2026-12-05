@@ -102,7 +102,7 @@
     {
       "number": 3,
       "title": "Entities and system inline autofill",
-      "status": "in_progress",
+      "status": "awaiting_ci",
       "acceptance": [
         "Email capture on typing, paste and field changes; suggestions in empty email fields",
         "Address inputType plus hint recognition, full street/postcode/city and multiline capture",
@@ -110,8 +110,22 @@
         "Entity suggestions independent of word-prediction toggle and protected by shared privacy policy",
         "API 30+ system inline request/response rendering, proper supportsInlineSuggestions metadata and graceful provider/field fallback"
       ],
-      "validation": [],
-      "blocking_reason": null
+      "validation": [
+        {
+          "type": "local static checks",
+          "conclusion": "success",
+          "checks": [
+            "Android XML parsed",
+            "Workflow YAML parsed"
+          ]
+        }
+      ],
+      "blocking_reason": null,
+      "notes": [
+        "Reuses encrypted email/form stores and retains legacy keys; bounded prefix lookup over at most 24 values per form category.",
+        "System Autofill chips remain owned by the selected provider; availability varies by provider and receiving field.",
+        "Native request/view-host lifecycle tests do not establish Google/Samsung/Bitwarden end-to-end compatibility; provider/device regression remains part of stage 6."
+      ]
     },
     {
       "number": 4,
