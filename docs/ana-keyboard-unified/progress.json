@@ -491,6 +491,13 @@
           "commit": "6673bfbe30bbc830b43373e64310262eb769be77",
           "conclusion": "failure",
           "detail": "German translation and Formal passed. German Casual retained formal register and EN Concise changed the actor. Six Android UI tests failed to find a focused editor or toolbar. Preserve assertions, strengthen prompts and capture window diagnostics before emulator teardown."
+        },
+        {
+          "type": "GitHub Actions",
+          "run_id": 47577116740,
+          "commit": "e9f4cfd6d32985b1091c19dc6a37534f00a94777",
+          "conclusion": "failure",
+          "detail": "Emulator runner executes each script line separately, so a multiline failure handler caused a shell syntax error before Android tests. Keep diagnostics and original failure code on one line."
         }
       ],
       "blocking_reason": "Revised translation prompt and optimized native debug inference await CI. Real offline speech and phone acoustic quality still require a supported physical phone.",

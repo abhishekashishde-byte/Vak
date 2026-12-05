@@ -89,11 +89,7 @@ jobs:
             adb shell chmod 644 /data/local/tmp/ana-qwen.gguf
             adb shell run-as com.ana.keyboard mkdir -p no_backup/local-writing
             adb shell run-as com.ana.keyboard cp /data/local/tmp/ana-qwen.gguf no_backup/local-writing/qwen2.5-1.5b-instruct-q4_k_m.gguf
-            gradle :app:connectedDebugAndroidTest --stacktrace || {
-              adb shell dumpsys window | sed -n '/mCurrentFocus\|mFocusedApp\|mShowingLockscreen/p'
-              adb shell dumpsys activity activities | sed -n '/mResumedActivity\|topResumedActivity/p'
-              exit 1
-            }
+            gradle :app:connectedDebugAndroidTest --stacktrace || (adb shell dumpsys window | sed -n '/mCurrentFocus/p; /mFocusedApp/p; /mShowingLockscreen/p'; adb shell dumpsys activity activities | sed -n '/mResumedActivity/p; /topResumedActivity/p'; exit 1)
             adb logcat -d -s AnaTypingBenchmark:I AnaGifValidation:I AnaVoiceCapability:I AnaBackgroundValidation:I AnaLocalWriting:I
       - name: Summarize actual test execution
         if: always()
