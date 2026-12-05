@@ -18,6 +18,8 @@ class ClipboardPolicyTest {
         assertEquals("123456", ClipboardPolicy.otpCode("123456", otpField = true))
         assertNull(ClipboardPolicy.otpCode("postcode 70825", otpField = true))
         assertNull(ClipboardPolicy.otpCode("OTP 123456; call 07111"))
+        assertTrue(ClipboardPolicy.containsOtp("OTP 123456; call 07111"))
+        assertEquals("123456", ClipboardPolicy.otpCode("Your code is 123456"))
         assertFalse(ClipboardPolicy.isOtpField("postal code"))
     }
     @Test fun expiryHasNoRefreshOrPinnedCodeException() {

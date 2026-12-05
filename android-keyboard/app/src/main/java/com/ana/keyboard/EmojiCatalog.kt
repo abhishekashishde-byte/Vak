@@ -22,7 +22,8 @@ object EmojiCatalog {
     }
     private val toneSuffixes = listOf("", "🏻", "🏼", "🏽", "🏾", "🏿")
     fun variants(entry: Entry): List<String> = if (!entry.tones) listOf(entry.glyph) else toneSuffixes.map { if (it.isEmpty()) entry.glyph else entry.glyph.replace("️", "") + it }
-    fun known(glyph: String): Boolean = entries.any { glyph in variants(it) }
+    private val knownGlyphs: Set<String> by lazy { entries.flatMap(::variants).toSet() }
+    fun known(glyph: String): Boolean = glyph in knownGlyphs
     fun search(query: String, category: String, recent: List<String>): List<String> {
         val words = query.trim().lowercase().split(Regex("\\s+")).filter { it.isNotBlank() }
         if (words.isEmpty() && category == "Recent") return recent.filter(::known).distinct()

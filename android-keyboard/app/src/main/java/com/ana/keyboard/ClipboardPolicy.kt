@@ -6,7 +6,7 @@ object ClipboardPolicy {
     const val MAX_ITEMS = 20
     const val HISTORY_TTL_MS = 60 * 60 * 1000L
     const val OTP_TTL_MS = 60_000L
-    private val otpContext = Regex("""\b(otp|one[ -]?time(?: password| code)?|verification[ -]?code|sms[ -]?code|auth(?:entication)?[ -]?code|security[ -]?code|passcode|bestätigungscode|bestaetigungscode|einmal(?:passwort|code)|sicherheitscode|verifizierungscode)\b""", RegexOption.IGNORE_CASE)
+    private val otpContext = Regex("""\b(otp|one[ -]?time(?: password| code)?|verification[ -]?code|sms[ -]?code|auth(?:entication)?[ -]?code|security[ -]?code|passcode|login[ -]?code|(?:your|dein|ihr)(?:[ -]login)?[ -]code|anmeldecode|bestätigungscode|bestaetigungscode|einmal(?:passwort|code)|sicherheitscode|verifizierungscode)\b""", RegexOption.IGNORE_CASE)
     private val digits = Regex("""(?<![\p{L}\d])\d{4,8}(?![\p{L}\d])""")
     private val addressContext = Regex("""\b(postcode|postal|zip|plz|postleitzahl|street|straße|strasse|address|adresse)\b""", RegexOption.IGNORE_CASE)
 
@@ -15,6 +15,8 @@ object ClipboardPolicy {
         return if (count <= MAX_CHARACTERS) text else text.substring(0, text.offsetByCodePoints(0, MAX_CHARACTERS))
     }
     fun isOtpField(hints: String): Boolean = otpContext.containsMatchIn(hints) && !addressContext.containsMatchIn(hints)
+    fun containsOtp(text: String, label: String = ""): Boolean =
+        (otpContext.containsMatchIn(text.take(2_000)) || isOtpField(label)) && digits.containsMatchIn(text.take(2_000))
 
     /** A short number alone is never an OTP outside an explicitly recognized OTP field. */
     fun otpCode(text: String, label: String = "", otpField: Boolean = false): String? {

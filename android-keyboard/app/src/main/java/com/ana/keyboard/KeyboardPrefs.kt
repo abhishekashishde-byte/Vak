@@ -908,7 +908,7 @@ object KeyboardPrefs {
                     val pinned = (value as? JSONObject)?.optBoolean("pinned", false) ?: false
                     val createdAt = (value as? JSONObject)?.optLong("createdAt", now) ?: now
                     // Legacy OTP messages (including pinned ones) must not survive the upgrade.
-                    if (text.isNotBlank() && ClipboardPolicy.otpCode(text) == null &&
+                    if (text.isNotBlank() && !ClipboardPolicy.containsOtp(text) &&
                         (pinned || !ClipboardPolicy.expired(createdAt, ClipboardPolicy.HISTORY_TTL_MS, now))) add(ClipboardItem(text, pinned, createdAt))
                 }
             }
@@ -923,7 +923,7 @@ object KeyboardPrefs {
     fun rememberClipboard(context: Context, text: String, copiedAt: Long = System.currentTimeMillis()) {
         if (incognitoEnabled(context) || KeyboardPrivacySession.protectedInput) return
         val clean = ClipboardPolicy.boundedText(text)
-        if (clean.isBlank() || ClipboardPolicy.otpCode(clean) != null || isOtpClipboardTimestamp(context, copiedAt) ||
+        if (clean.isBlank() || ClipboardPolicy.containsOtp(clean) || isOtpClipboardTimestamp(context, copiedAt) ||
             ClipboardPolicy.expired(copiedAt, ClipboardPolicy.HISTORY_TTL_MS, System.currentTimeMillis())) return
         val existing = clipboardItems(context)
         val previous = existing.firstOrNull { it.text == clean }
@@ -937,9 +937,26 @@ object KeyboardPrefs {
         saveClipboardItems(context, clipboardItems(context).map { if (it.text == text) it.copy(pinned = !it.pinned) else it })
     }
 
-    fun deleteClipboardItem(context: Context, text: String) = saveClipboardItems(context, clipboardItems(context).filterNot { it.text == text })
+    private fun suppressClipboardCopies(context: Context, times: List<Long>) {
+        if (times.isEmpty()) return
+        val store = clipboardPrefs(context)
+        val existing = store.getStringSet("dismissed_copy_times", mutableSetOf()).orEmpty()
+        store.edit().putStringSet("dismissed_copy_times", (existing + times.map { it.toString() }).sortedDescending().take(40).toMutableSet()).apply()
+    }
+    fun isDismissedClipboardTimestamp(context: Context, copiedAt: Long): Boolean =
+        copiedAt.toString() in clipboardPrefs(context).getStringSet("dismissed_copy_times", mutableSetOf()).orEmpty()
+
+    fun deleteClipboardItem(context: Context, text: String) {
+        val items = clipboardItems(context)
+        suppressClipboardCopies(context, items.filter { it.text == text }.map { it.createdAt })
+        saveClipboardItems(context, items.filterNot { it.text == text })
+    }
     /** Clear transient clips; pinned values have their own explicit delete action. */
-    fun clearClipboardHistory(context: Context) = saveClipboardItems(context, clipboardItems(context).filter { it.pinned })
+    fun clearClipboardHistory(context: Context) {
+        val items = clipboardItems(context)
+        suppressClipboardCopies(context, items.filterNot { it.pinned }.map { it.createdAt })
+        saveClipboardItems(context, items.filter { it.pinned })
+    }
 
     fun isOtpClipboardTimestamp(context: Context, copiedAt: Long): Boolean =
         copiedAt.toString() in clipboardPrefs(context).getStringSet("otp_copy_times", mutableSetOf()).orEmpty()

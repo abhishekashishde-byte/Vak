@@ -49,7 +49,8 @@ class EmojiPanelView(context: Context) : LinearLayout(context) {
     }
     private fun render() {
         grid.removeAllViews()
-        val values = EmojiCatalog.search(query, category, KeyboardPrefs.recentEmoji(context))
+        val recent = if (KeyboardPrivacySession.protectedInput || KeyboardPrefs.incognitoEnabled(context)) emptyList() else KeyboardPrefs.recentEmoji(context)
+        val values = EmojiCatalog.search(query, category, recent)
         if (values.isEmpty()) grid.addView(TextView(context).apply {
             text = if (category == "Recent" && query.isBlank()) "Your recent emoji will appear here" else "No matching emoji"
             setTextColor(Color.LTGRAY); setPadding(dp(8), dp(20), dp(8), dp(16))

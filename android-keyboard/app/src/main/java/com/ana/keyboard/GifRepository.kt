@@ -14,7 +14,7 @@ object GifRepository {
         val base = baseUrl.trimEnd('/')
         if (base.startsWith("https://")) {
             val proxy = "$base/api/translate?mode=gifs&limit=18" + if (query.isBlank()) "" else "&q=$encoded"
-            try { fetchNormalized(proxy).takeIf { it.isNotEmpty() }?.let { return it } }
+            try { return fetchNormalized(proxy) }
             catch (e: Exception) { errors += "Ana proxy ${e.message.orEmpty()}" }
         }
 

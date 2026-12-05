@@ -29,9 +29,10 @@ class ClipboardSession(
         expire()
         if (access == ClipboardPolicy.Access.NONE) return
         val clip = try { read() } catch (_: Exception) { null } ?: return
+        if (KeyboardPrefs.isDismissedClipboardTimestamp(context, clip.copiedAt) && !KeyboardPrefs.isOtpClipboardTimestamp(context, clip.copiedAt)) return
         val code = ClipboardPolicy.otpCode(clip.text, clip.label, access == ClipboardPolicy.Access.OTP_ONLY)
         val marked = KeyboardPrefs.isOtpClipboardTimestamp(context, clip.copiedAt)
-        if (code != null || marked) {
+        if (code != null || marked || ClipboardPolicy.containsOtp(clip.text, clip.label)) {
             KeyboardPrefs.markOtpClipboard(context, clip.copiedAt, clip.text)
             expiring = clip
             if (ClipboardPolicy.expired(clip.copiedAt, ClipboardPolicy.OTP_TTL_MS, now())) {
@@ -54,7 +55,8 @@ class ClipboardSession(
         val time = now()
         expiring?.let { clip ->
             if (ClipboardPolicy.expired(clip.copiedAt, ClipboardPolicy.OTP_TTL_MS, time)) {
-                clearMatching(clip); expiring = null; otp = null; quick = null
+                clearMatching(clip); expiring = null
+                if (quick?.copiedAt == clip.copiedAt) { otp = null; quick = null }
             }
         }
         val value = quick
@@ -79,6 +81,15 @@ class ClipboardSession(
     }
 
     companion object {
+        /** Restart cleanup uses metadata only, including when a private field forbids reading text. */
+        fun cleanupPersistedOtp(context: Context, manager: ClipboardManager, now: Long = System.currentTimeMillis()) {
+            try {
+                val description = manager.primaryClipDescription ?: return
+                if (KeyboardPrefs.isOtpClipboardTimestamp(context, description.timestamp) &&
+                    ClipboardPolicy.expired(description.timestamp, ClipboardPolicy.OTP_TTL_MS, now) &&
+                    manager.primaryClipDescription?.timestamp == description.timestamp) manager.clearPrimaryClip()
+            } catch (_: Exception) { }
+        }
         fun read(manager: ClipboardManager): ClipboardSnapshot? {
             val clip = manager.primaryClip ?: return null
             if (clip.itemCount == 0) return null

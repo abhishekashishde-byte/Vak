@@ -91,6 +91,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     }
     private val privateStorageChanged: () -> Unit = {
         mainHandler.post {
+            ClipboardSession.cleanupPersistedOtp(this, clipboardManager)
             if (::keyboard.isInitialized) {
                 refreshQuickClipboard()
                 refreshTypingCache()
@@ -543,6 +544,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
 
                 override fun onClearHistory() {
                     KeyboardPrefs.clearClipboardHistory(this@AnaKeyboardService)
+                    refreshQuickClipboard()
                     refreshClipboardPanel()
                     showStatus("Unpinned clipboard history cleared")
                 }
@@ -563,6 +565,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
 
                 override fun onDelete(text: String) {
                     KeyboardPrefs.deleteClipboardItem(this@AnaKeyboardService, text)
+                    refreshQuickClipboard()
                     refreshClipboardPanel()
                     showStatus("Clipboard item deleted")
                 }
@@ -1255,6 +1258,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     }
 
     private fun refreshQuickClipboard() {
+        ClipboardSession.cleanupPersistedOtp(this, clipboardManager)
         clipboardSession.capture(clipboardAccess())
         syncQuickClipboard()
     }

@@ -42,9 +42,14 @@ class ActiveImeClipboardInstrumentedTest {
         KeyboardPrefs.clipboardItems(context).forEach { KeyboardPrefs.deleteClipboardItem(context, it.text) }
         originalToolbar = KeyboardPrefs.toolbarActions(context)
         KeyboardPrefs.toolbarActionOptions.forEach { KeyboardPrefs.setToolbarActionEnabled(context, it.first, it.first == "clipboard") }
+        device.wakeUp()
+        device.executeShellCommand("wm dismiss-keyguard")
+        device.executeShellCommand("settings put secure show_ime_with_hard_keyboard 1")
         device.executeShellCommand("ime enable com.ana.keyboard/.AnaKeyboardService")
         device.executeShellCommand("ime set com.ana.keyboard/.AnaKeyboardService")
         activity = instrumentation.startActivitySync(Intent(context, Stage4EditorActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as Stage4EditorActivity
+        await("Receiving editor never gained window focus") { var focused = false; instrumentation.runOnMainSync { focused = activity.hasWindowFocus() }; focused }
+        device.wait(Until.findObject(By.clazz(android.widget.EditText::class.java)), 5000)?.click()
         instrumentation.runOnMainSync { activity.showKeyboard() }
         assertTrue(device.wait(Until.hasObject(By.desc("Clipboard")), 8000))
     }
@@ -56,11 +61,11 @@ class ActiveImeClipboardInstrumentedTest {
         KeyboardPrefs.clipboardItems(context).forEach { KeyboardPrefs.deleteClipboardItem(context, it.text) }
     }
     @Test fun activeImeCapturesLongTextWithoutOpeningDrawerAndPastesItFully() {
-        val value = "x".repeat(19_990) + "END🙂"
+        val value = "x".repeat(19_994) + "\nEND🙂 "
         copy(value)
         await("Active IME listener did not capture copy") { KeyboardPrefs.clipboardHistory(context).contains(value) }
         device.findObject(By.desc("Clipboard")).click()
-        val clip = device.wait(Until.findObject(By.descStartsWith("Paste copied text, 19994")), 5000) ?: error("Long clipboard row missing")
+        val clip = device.wait(Until.findObject(By.descStartsWith("Paste copied text, 20000")), 5000) ?: error("Long clipboard row missing")
         clip.click()
         await("Clipboard paste was truncated or changed") { contents() == value }
         button("Edit").click()

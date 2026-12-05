@@ -122,7 +122,7 @@ class GifPickerActivity : Activity() {
         return root
     }
 
-    private fun runSearch() = loadGifs(search.text.toString().trim())
+    private fun runSearch() = loadGifs(search.text.toString().trim().take(80))
 
     private fun loadGifs(query: String) {
         if (KeyboardPrefs.incognitoEnabled(this)) { status.text = "Online GIFs are paused in Incognito"; return }
@@ -134,14 +134,14 @@ class GifPickerActivity : Activity() {
             try {
                 val items = GifRepository.fetch(query, KeyboardPrefs.baseUrl(this))
                 runOnUiThread {
-                    if (thisRequest != requestId || isFinishing) return@runOnUiThread
+                    if (thisRequest != requestId || (isFinishing || isDestroyed)) return@runOnUiThread
                     progress.visibility = View.GONE
                     status.text = if (items.isEmpty()) "No GIFs found" else if (query.isBlank()) "Trending GIFs" else "Results for “$query”"
                     render(items)
                 }
             } catch (error: Exception) {
                 runOnUiThread {
-                    if (thisRequest != requestId || isFinishing) return@runOnUiThread
+                    if (thisRequest != requestId || (isFinishing || isDestroyed)) return@runOnUiThread
                     progress.visibility = View.GONE
                     val detail = error.message?.take(90).orEmpty()
                     status.text = if (detail.isBlank()) "GIF search unavailable — choose one from your phone" else "GIF search unavailable: $detail"
@@ -185,7 +185,7 @@ class GifPickerActivity : Activity() {
                     inSampleSize = sample
                 }
                 val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return@execute
-                runOnUiThread { if (!isFinishing && generation == requestId) view.setImageBitmap(bitmap) else bitmap.recycle() }
+                runOnUiThread { if (!isFinishing && !isDestroyed && generation == requestId) view.setImageBitmap(bitmap) else bitmap.recycle() }
             } catch (_: Exception) { }
         }
     }
@@ -196,14 +196,14 @@ class GifPickerActivity : Activity() {
         io.execute {
             try {
                 val bytes = GifNetwork.bytes(remoteUrl, GifCache.MAX_BYTES)
-                if (KeyboardPrefs.incognitoEnabled(this) || isFinishing) return@execute
+                if (KeyboardPrefs.incognitoEnabled(this) || (isFinishing || isDestroyed)) return@execute
                 val uri = GifCache.put(this, bytes)
                 runOnUiThread {
-                    if (isFinishing || KeyboardPrefs.incognitoEnabled(this)) return@runOnUiThread
+                    if (isFinishing || isDestroyed || KeyboardPrefs.incognitoEnabled(this)) return@runOnUiThread
                     if (!KeyboardPrefs.incognitoEnabled(this) && uri.scheme == "content" && contentResolver.getType(uri) == "image/gif") KeyboardPrefs.setPendingGifUri(this, uri.toString()); finish()
                 }
             } catch (_: Exception) {
-                runOnUiThread { if (!isFinishing) { progress.visibility = View.GONE; status.text = "Could not download GIF (maximum 12 MB). Try another or From phone." } }
+                runOnUiThread { if (!(isFinishing || isDestroyed)) { progress.visibility = View.GONE; status.text = "Could not download GIF (maximum 12 MB). Try another or From phone." } }
             }
         }
     }
@@ -229,7 +229,7 @@ class GifPickerActivity : Activity() {
         }
     }
 
-    override fun onDestroy() { io.shutdownNow(); super.onDestroy() }
+    override fun onDestroy() { requestId++; io.shutdownNow(); super.onDestroy() }
 
     companion object {
         private const val REQUEST_GIF = 71
