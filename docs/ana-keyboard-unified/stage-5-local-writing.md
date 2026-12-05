@@ -25,3 +25,21 @@ No native compilation, inference, keyboard-service eligibility, quality or resou
 - Qwen's [model card](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF) and [LFS size/hash pointer](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/raw/main/qwen2.5-0.5b-instruct-q5_k_m.gguf).
 - llama.cpp's [Android build guide](https://github.com/ggml-org/llama.cpp/blob/7f6ead10de4fdc3ddd5028db4de6d1dd3d8694b2/docs/android.md), [public API](https://github.com/ggml-org/llama.cpp/blob/7f6ead10de4fdc3ddd5028db4de6d1dd3d8694b2/include/llama.h), MIT license and native sample.
 - Android's [isolated-service SELinux policy](https://android.googlesource.com/platform/system/sepolicy/+/refs/heads/main/private/isolated_app_all.te): app-data FD read/map permitted, app-data file open forbidden. The IME-bound service path is an implementation intended to avoid AICore foreground eligibility; actual emulator/device evidence is still required.
+
+## First real execution and quality failure
+
+[Run 47549229592](https://github.com/abhishekashishde-byte/Vak/actions/runs/47549229592), code `a6f0a0640a43015d605ede2961686543253927d0`, built the native x86_64 runtime and passed **65 unit tests and 55 of 56 Android tests**, with one quality assertion failure and no skipped tests/errors. Artifact 15945675774 contains the test reports and per-test Android logs. Real English/German grammar, both translation directions under the initial assertions, isolated-process INTERNET denial, IME-to-model binding/preview/Accept, original-text retention and all previous regression tests executed.
+
+The Formal adapter refused a harmless report request. Casual/Concise were initially in the same test and did not execute after that assertion, so they are not passed. EN→DE also added an unwanted `Betreff:` prefix even though the old substring assertion passed; that assertion is now stricter. Editing tasks and source passages are separated in the prompt, with general examples (different from the test sentences). EN/DE tone tasks now execute as independent tests, with actual in-app consent/download/cancellation and Cloud-AI-off IME checks added. Full replacement run 47550627376 is still pending; nothing here completes stage 5.
+
+Measured public fixtures on the API-35 x86_64 emulator (not ARM phone measurements):
+
+| Fixture | Native time | Process peak RSS | Output/assessment |
+| --- | ---: | ---: | --- |
+| English grammar | 45,721 ms | 693,840 KiB | `She goes to school every day.`; expected correction |
+| German grammar | 43,372 ms | 693,792 KiB | `Ich habe eine Frage.`; expected correction |
+| English→German | 38,997 ms | 692,632 KiB | `Betreff: Guten Morgen.`; unwanted prefix, stricter check required |
+| German→English | 36,722 ms | 692,864 KiB | `Thank you very much.` |
+| English Formal | 48,813 ms | 693,672 KiB | Refusal; quality check failed |
+
+RSS is the isolated process's `getrusage` high-water mark, not a PSS peak. PSS sampled after freeing the model was about 60,237–60,493 KiB and is not the memory needed during inference. Small-model quality, emulator latency and hardware limits are material: review is mandatory, unsupported languages stop explicitly, and no universal quality/speed claim is made. Physical-device speech/acoustic/download and final integration/upgrade checks remain blocked/pending.

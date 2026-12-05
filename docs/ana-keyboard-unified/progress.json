@@ -8,7 +8,7 @@
   "lease": {
     "owner": "finish-unified-2026-12-05T17:22:27.599Z",
     "started_at": "2026-12-05T17:22:27.599Z",
-    "heartbeat_at": "2026-12-05T17:55:13.846565+00:00",
+    "heartbeat_at": "2026-12-05T17:57:47.032810+00:00",
     "note": "Implementing isolated CPU local-writing runtime and optional pinned model download. All previous acceptance retained. Native/model/full CI validation pending; no APK/version/signing change."
   },
   "automation_id": "Automation_a8ceadf460c08191900197ae35a6b035",
@@ -440,6 +440,13 @@
           "errors": 0,
           "skipped": 0,
           "detail": "All 65 units and 55 of 56 Android tests passed, including actual isolated local English/German grammar and both translation directions, native model loading with no INTERNET permission, real IME inference/Accept, non-destructive editor checks and all prior regressions. Formal rewrite failed a real quality assertion: small model refused a harmless report request. Preserve the failing assertion; separate editing instruction from passage and provide a general formal-tone example. Casual/Concise assertions did not execute after the failed Formal assertion and are not passed. Add actual in-app consent/download/cancellation tests and rerun full checks."
+        },
+        {
+          "type": "GitHub Actions",
+          "run_id": 47550495504,
+          "commit": "b809556c1c16f3ea8b080811b4b41954482cc23d",
+          "conclusion": "cancelled",
+          "detail": "Superseded shortly after start by 303490c7 to strengthen translation-prefix quality checks and execute EN/DE tone tests independently. No completion or test pass is claimed from the cancelled run. Full replacement validation is run 47550627376."
         }
       ],
       "blocking_reason": "Local writing native/model/IME execution is pending CI. Physical-phone microphone/acoustic quality and production on-device speech model/provider download/inference remain unavailable. Stage 5 and stage 6 are incomplete.",
