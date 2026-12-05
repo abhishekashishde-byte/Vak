@@ -5,12 +5,7 @@
   "base_commit": "4956bd51a7c13fd3bc48f322eedbb03d1f80a90f",
   "delivery_policy": "One final combined APK only after all six stages pass; no intermediate APK delivery",
   "next_stage": 5,
-  "lease": {
-    "owner": "voice-background-2026-12-05T16:33:44.457Z",
-    "started_at": "2026-12-05T16:33:44.457Z",
-    "heartbeat_at": "2026-12-05T17:02:48.657Z",
-    "note": "User prioritized poor dictation recognition and requested GIF/video moving backgrounds. Investigate stage-5 voice; add animated-background acceptance without declaring later stages complete."
-  },
+  "lease": null,
   "automation_id": "Automation_a8ceadf460c08191900197ae35a6b035",
   "stages": [
     {
@@ -352,15 +347,73 @@
           "failures": 1,
           "skipped": 0,
           "detail": "All 62 unit and 47 instrumented tests passed, including real GIF/MP4 decoding/frame changes and controller/editor privacy tests. Real-IME voice fixture could not find microphone: old toolbar was reused after preference changes, and default actions may scroll the mic off screen. Apply toolbar configuration on input-view return and constrain fixture to Voice, retaining native delayed-final/changed-editor assertions; rerun all checks."
+        },
+        {
+          "type": "GitHub Actions",
+          "run_id": 47545518173,
+          "job_id": 145753145621,
+          "commit": "11712dd00d73a767e0856ce3edada13db65d5a8a",
+          "url": "https://github.com/abhishekashishde-byte/Vak/actions/runs/47545518173",
+          "conclusion": "success",
+          "unit_tests": 62,
+          "android_instrumentation_tests": 48,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "artifact_id": 15943900239,
+          "scope": "User-priority voice reliability and animated background implementation; not completion of all stage-5/6 requirements",
+          "checks": [
+            "All previous unit, real Android Keystore/migration, typing/gesture, entity/Autofill, clipboard/OTP/emoji/GIF/editing regression tests",
+            "Real default IME uses EN-IN speech request while layout is German; native Android binder with debug-only scripted provider retains final result after the old 2.8-second deadline",
+            "Changed editor content is not overwritten by late speech; per-app Cloud AI-off never invokes the standard network-capable speech provider",
+            "Strict offline controller does not create online engine; unavailable/missing/unverifiable language models stop safely; early Stop, repeated/stale callbacks and partial-result error recovery",
+            "Real EditText snapshot rejects changed selection/field/epoch without modifying selected text during preview",
+            "Real animated GIF frames change; playback pauses/resumes for visibility/explicit pause and stops on detach",
+            "Real muted MP4 decoding, changing frames, looping and decoder pause/recreation",
+            "Actual media-byte/dimension/duration/size validation, network-URI rejection, private no-backup paths and corrupt-file retention"
+          ],
+          "voice_capability": {
+            "api": 35,
+            "standard_available_including_debug_provider": true,
+            "on_device_available": false,
+            "acoustic_accuracy": "NOT_MEASURED",
+            "native_ime_provider": "debug-only scripted RecognitionService; not an acoustic model"
+          },
+          "background_validation": {
+            "mp4_bytes": 3133,
+            "decoded": true,
+            "changing_frames": true,
+            "looping": true,
+            "pause_resume": true
+          },
+          "emulator_cpu_dispatch_and_draw_ms": {
+            "median": 0.943058,
+            "p95": 1.196328,
+            "samples": 150
+          },
+          "limitations": [
+            "Real microphone/recognition quality, actual on-device model download/inference and OEM provider behaviour require a supported physical phone. Native scripted results verify request/lifecycle/editor integration only.",
+            "Background decoder tests run in an Android activity; IME-window media/device battery/thermal behaviour, API-28/29 and third-party receiving-app/provider regression remain stage 6.",
+            "Local grammar/Formal/Casual/Concise rewrite and translation runtime/models are not implemented or validated yet. No universal offline capability or model quality claim is made.",
+            "CPU event/draw timings are not physical touch-to-screen presentation latency."
+          ]
         }
       ],
-      "blocking_reason": null,
+      "blocking_reason": "Available API-35 emulator reports no Android on-device speech recognizer. Real-phone microphone/acoustic accuracy and production speech model download/inference cannot be verified here. Local grammar/rewrite/translation runtime and its keyboard-service eligibility/resources/quality remain unimplemented/unverified; stage 5 cannot be marked complete.",
       "notes": [
-        "User-priority voice implementation: independent EN-IN/EN-GB/EN-US/DE-DE/HI-IN selection, 12-second final-result deadline, per-request lifecycle, strict offline engine gate and installed-language checks, explicitly requested system model download, non-destructive live preview, stale-editor protection and guarded raw-transcript fallback.",
-        "Recognition remains Android's selected speech service, not Whisper. No real microphone/acoustic-quality result is claimed. Native scripted-service, controller and editor regression tests added; Actions execution pending.",
-        "Local grammar/Formal/Casual/Concise rewrite and translation runtime/model integration remain pending; stage 5 is not complete. Physical-device speech/model quality and runtime eligibility remain required.",
-        "Per-app Cloud AI-off also requires the strict on-device voice path; no standard network-capable recognizer is constructed. Turning app AI off cancels an active voice request."
-      ]
+        "User-priority voice changes implemented and validated on 11712dd0: independent EN-IN/EN-GB/EN-US/DE-DE/HI-IN selection, 12-second final-result deadline, per-request lifecycle, strict offline engine gate/installed-language checks, explicit OS speech-model download requests, non-destructive live preview, stale-editor protection and guarded raw-transcript fallback.",
+        "Recognition remains Android's selected speech service, not Whisper. All 62 unit and 48 emulator tests pass with no skips. Native IME tests use a debug-only scripted speech service; acoustic recognition quality is NOT measured. No actual on-device model download/inference pass is claimed.",
+        "Per-app Cloud AI-off requires the strict on-device voice path; no standard network-capable recognizer is constructed. Turning app AI off cancels an active voice request.",
+        "Settings for toolbar and microphone are reapplied when Android reuses an existing keyboard view. Exact dictation is default when no explicit prior dictation-mode preference exists.",
+        "Local grammar/Formal/Casual/Concise rewrite and translation runtime/model integration remain pending. Research confirms AICore foreground/device/language constraints; a keyboard overlay is not proof of eligibility.",
+        "Continue remaining stage-5 work while retaining this validated voice implementation. Do not advance to stage 6, deliver an APK or silently omit unavailable runtime/hardware checks."
+      ],
+      "partial_implementation_commits": [
+        "0abfb18e6001f1c19c00978b06d40786d5591ba2",
+        "d84604cb7962a70a2e842ad5a8750b879b272ed5",
+        "11712dd00d73a767e0856ce3edada13db65d5a8a"
+      ],
+      "evidence_document": "docs/ana-keyboard-unified/stage-5-voice-background.md"
     },
     {
       "number": 6,
@@ -375,11 +428,67 @@
         "Increment app version once for final release, build one combined APK, save durably and deliver only after validation; do not send intermediate APKs",
         "User-selected animated GIF or video keyboard background, muted and looping, readable keys, lifecycle/battery-safe pause/resume, safe file handling, static fallback and regression checks"
       ],
-      "validation": [],
+      "validation": [
+        {
+          "type": "GitHub Actions",
+          "run_id": 47545518173,
+          "job_id": 145753145621,
+          "commit": "11712dd00d73a767e0856ce3edada13db65d5a8a",
+          "url": "https://github.com/abhishekashishde-byte/Vak/actions/runs/47545518173",
+          "conclusion": "success",
+          "unit_tests": 62,
+          "android_instrumentation_tests": 48,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "artifact_id": 15943900239,
+          "scope": "Preparatory animated-background feature only; remaining stage-6 integration/release checks have not passed",
+          "checks": [
+            "All previous unit, real Android Keystore/migration, typing/gesture, entity/Autofill, clipboard/OTP/emoji/GIF/editing regression tests",
+            "Real default IME uses EN-IN speech request while layout is German; native Android binder with debug-only scripted provider retains final result after the old 2.8-second deadline",
+            "Changed editor content is not overwritten by late speech; per-app Cloud AI-off never invokes the standard network-capable speech provider",
+            "Strict offline controller does not create online engine; unavailable/missing/unverifiable language models stop safely; early Stop, repeated/stale callbacks and partial-result error recovery",
+            "Real EditText snapshot rejects changed selection/field/epoch without modifying selected text during preview",
+            "Real animated GIF frames change; playback pauses/resumes for visibility/explicit pause and stops on detach",
+            "Real muted MP4 decoding, changing frames, looping and decoder pause/recreation",
+            "Actual media-byte/dimension/duration/size validation, network-URI rejection, private no-backup paths and corrupt-file retention"
+          ],
+          "voice_capability": {
+            "api": 35,
+            "standard_available_including_debug_provider": true,
+            "on_device_available": false,
+            "acoustic_accuracy": "NOT_MEASURED",
+            "native_ime_provider": "debug-only scripted RecognitionService; not an acoustic model"
+          },
+          "background_validation": {
+            "mp4_bytes": 3133,
+            "decoded": true,
+            "changing_frames": true,
+            "looping": true,
+            "pause_resume": true
+          },
+          "emulator_cpu_dispatch_and_draw_ms": {
+            "median": 0.943058,
+            "p95": 1.196328,
+            "samples": 150
+          },
+          "limitations": [
+            "Real microphone/recognition quality, actual on-device model download/inference and OEM provider behaviour require a supported physical phone. Native scripted results verify request/lifecycle/editor integration only.",
+            "Background decoder tests run in an Android activity; IME-window media/device battery/thermal behaviour, API-28/29 and third-party receiving-app/provider regression remain stage 6.",
+            "Local grammar/Formal/Casual/Concise rewrite and translation runtime/models are not implemented or validated yet. No universal offline capability or model quality claim is made.",
+            "CPU event/draw timings are not physical touch-to-screen presentation latency."
+          ]
+        }
+      ],
       "blocking_reason": null,
       "notes": [
-        "User-authorized moving backgrounds added as preparatory UI work: private bounded GIF/MP4/image imports, independent animation layer, muted looping video, lifecycle/microphone/power/reduced-animation pause and fallback. Real decoding/frame/pause tests added; validation pending. Stage 6 remains pending."
+        "User-authorized moving backgrounds added as preparatory UI work: private bounded GIF/MP4/image imports, independent animation layer, muted looping video, lifecycle/microphone/power/reduced-animation pause and safe fallback. Real decoding/frame/pause tests pass in run 47545518173. Stage 6 remains pending; no APK/version/signing/production workflow change."
       ]
     }
-  ]
+  ],
+  "last_checkpoint": {
+    "at": "2026-12-05T17:10:37.583Z",
+    "code_commit": "11712dd00d73a767e0856ce3edada13db65d5a8a",
+    "summary": "Voice reliability and moving-background additions validated; all 62 unit/48 Android tests pass. Remaining stage-5 runtime and physical-device blockers recorded; no APK delivered."
+  }
 }
