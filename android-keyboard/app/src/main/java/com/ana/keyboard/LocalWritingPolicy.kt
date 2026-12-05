@@ -20,20 +20,21 @@ object LocalWritingPolicy {
         } else if (source == "German" && action != Action.TRANSLATE) when (action) {
             Action.CORRECT -> "Korrigiere Grammatik, Rechtschreibung und Zeichensetzung des folgenden deutschen Textes. Behalte Inhalt und Sprache bei."
             Action.FORMAL -> "Formuliere den folgenden deutschen Text höflich und formell. Behalte die Aussage bei. Ergänze keine Anrede und keine neuen Fakten."
-            Action.CASUAL -> "Formuliere den folgenden deutschen Text locker und freundlich. Verwende du statt Sie. Behalte die Aussage und die deutsche Sprache bei."
+            Action.CASUAL -> "Formuliere den folgenden deutschen Text locker und freundlich. Schreibe den ganzen Satz im Du-Stil. Ersetze die Anrede und passe die Verben an. Behalte die Aussage und die deutsche Sprache bei."
             Action.CONCISE -> "Kürze den folgenden deutschen Text. Behalte die wesentliche Aussage und die deutsche Sprache bei."
             else -> error("Unsupported action")
         } else when (action) {
             Action.CORRECT -> "Correct the grammar, spelling and punctuation of the $source text. Keep its meaning and language."
             Action.FORMAL -> "Rewrite the $source text in a polite formal tone. Keep its meaning and language."
             Action.CASUAL -> "Rewrite the $source text in a friendly casual tone. Keep its meaning and language."
-            Action.CONCISE -> "Shorten the $source text. Keep the essential meaning and its language."
+            Action.CONCISE -> "Shorten the $source text. Keep the speaker, recipient, requested action and language. Remove filler without changing who should do what."
             Action.TRANSLATE -> "Translate the $source text into $destination. Write the entire answer in $destination, including common words."
         }
         val example = when {
             action == Action.TRANSLATE && destination == "German" -> "See you next week." to "Bis nächste Woche."
             source == "German" && action == Action.CASUAL -> "Hätten Sie heute Zeit für ein Gespräch?" to "Hast du heute Zeit für ein Gespräch?"
             source == "German" && action == Action.FORMAL -> "Kannst du mir den Termin bestätigen?" to "Könnten Sie mir bitte den Termin bestätigen?"
+            source == "English" && action == Action.CONCISE -> "I was wondering if you could please confirm the appointment." to "Please confirm the appointment."
             else -> null
         }
         val demonstration = example?.let { (input, output) ->

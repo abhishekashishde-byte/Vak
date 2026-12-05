@@ -82,13 +82,18 @@ jobs:
             adb shell svc power stayon true
             adb shell input keyevent KEYCODE_WAKEUP
             adb shell wm dismiss-keyguard
+            adb shell input keyevent KEYCODE_MENU
             adb shell settings put secure show_ime_with_hard_keyboard 1
             adb install -r -t app/build/outputs/apk/debug/app-debug.apk
             adb push "$RUNNER_TEMP/ana-model/qwen.gguf" /data/local/tmp/ana-qwen.gguf
             adb shell chmod 644 /data/local/tmp/ana-qwen.gguf
             adb shell run-as com.ana.keyboard mkdir -p no_backup/local-writing
             adb shell run-as com.ana.keyboard cp /data/local/tmp/ana-qwen.gguf no_backup/local-writing/qwen2.5-1.5b-instruct-q4_k_m.gguf
-            gradle :app:connectedDebugAndroidTest --stacktrace
+            gradle :app:connectedDebugAndroidTest --stacktrace || {
+              adb shell dumpsys window | sed -n '/mCurrentFocus\|mFocusedApp\|mShowingLockscreen/p'
+              adb shell dumpsys activity activities | sed -n '/mResumedActivity\|topResumedActivity/p'
+              exit 1
+            }
             adb logcat -d -s AnaTypingBenchmark:I AnaGifValidation:I AnaVoiceCapability:I AnaBackgroundValidation:I AnaLocalWriting:I
       - name: Summarize actual test execution
         if: always()
