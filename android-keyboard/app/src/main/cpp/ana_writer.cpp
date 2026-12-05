@@ -47,7 +47,7 @@ Java_com_ana_keyboard_LocalWriterNative_generate(JNIEnv *env, jobject, jint fd, 
         std::string prompt(size, '\0');
         env->GetByteArrayRegion(bytes, 0, size, reinterpret_cast<jbyte *>(prompt.data()));
         cancelled.store(false);
-        Deadline deadline{Clock::now() + std::chrono::seconds(75)};
+        Deadline deadline{Clock::now() + std::chrono::seconds(180)};
         // The isolated Android process has no INTERNET permission. No HTTP, server,
         // common download utilities or subprocess support is linked into this library.
         // Do not log prompts, tokens, file contents or personal text.

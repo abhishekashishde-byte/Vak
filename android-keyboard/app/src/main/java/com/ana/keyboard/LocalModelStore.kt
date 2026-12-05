@@ -19,12 +19,12 @@ import javax.net.ssl.HttpsURLConnection
 
 /** Optional fixed, licensed data download. Never accepts user/server supplied executable/model URLs. */
 object LocalModelStore {
-    const val FILE_NAME = "qwen2.5-0.5b-instruct-q5_k_m.gguf"
-    const val BYTES = 522186592L
-    const val SHA256 = "041474553fcabfc2a2d67903f9d2c2e50bd92528e670da4f33b5d0ce6e59fd55"
-    const val REVISION = "6dd44a1fb35d11b5d1b28902876ce3cc9e882d0e"
-    const val MODEL_URL = "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/$REVISION/$FILE_NAME"
-    const val LICENSE_URL = "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/blob/main/LICENSE"
+    const val FILE_NAME = "qwen2.5-1.5b-instruct-q4_k_m.gguf"
+    const val BYTES = 1117320736L
+    const val SHA256 = "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e"
+    const val REVISION = "dd26da440ef0330c47919d1ecae0966d24022222"
+    const val MODEL_URL = "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/$REVISION/$FILE_NAME"
+    const val LICENSE_URL = "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/blob/main/LICENSE"
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private val listeners = CopyOnWriteArraySet<() -> Unit>()
@@ -45,8 +45,8 @@ object LocalModelStore {
         if (!android.os.Process.is64Bit() || Build.SUPPORTED_64_BIT_ABIS.none { it == "arm64-v8a" || it == "x86_64" }) return "Local writing requires 64-bit ARM or x86 Android. Typing remains available."
         val memory = ActivityManager.MemoryInfo()
         (context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(memory)
-        if (memory.totalMem < 2800L * 1024 * 1024) return "Local writing needs a device with at least 3 GB RAM."
-        if (memory.lowMemory || memory.availMem < 850L * 1024 * 1024) return "Not enough available RAM for local writing. Close other apps and try again."
+        if (memory.totalMem < 3500L * 1024 * 1024) return "Local writing needs a device with at least 4 GB RAM."
+        if (memory.lowMemory || memory.availMem < 1600L * 1024 * 1024) return "Not enough available RAM for local writing. Close other apps and try again."
         return null
     }
     @Synchronized fun open(context: Context): ParcelFileDescriptor {
@@ -61,8 +61,8 @@ object LocalModelStore {
         worker.execute {
             try {
                 val f = file(app)
-                if (!f.isFile) { verified = null; publish("Optional model not installed • 522 MB download") }
-                else { f.inputStream().use { verify(it, BYTES, SHA256) }; verifiedModified = f.lastModified(); verified = f; publish("Verified • Qwen 0.5B Q5 • English/German • runs locally") }
+                if (!f.isFile) { verified = null; publish("Optional model not installed • 1.12 GB download") }
+                else { f.inputStream().use { verify(it, BYTES, SHA256) }; verifiedModified = f.lastModified(); verified = f; publish("Verified • Qwen 1.5B Q4 • English/German • runs locally") }
             } catch (_: Exception) { verified = null; publish("Model integrity check failed • existing file retained • download again") }
             finally { busy = false; main.post { listeners.forEach { it() } } }
         }
@@ -73,7 +73,7 @@ object LocalModelStore {
         val app = context.applicationContext
         val problem = hardwareIssue(app)
         if (problem != null) { publish(problem); return }
-        if (app.noBackupFilesDir.usableSpace < BYTES + 512L * 1024 * 1024) { publish("Free at least 1.1 GB of storage before downloading."); return }
+        if (app.noBackupFilesDir.usableSpace < BYTES + 768L * 1024 * 1024) { publish("Free at least 2 GB of storage before downloading."); return }
         busy = true; cancellation.set(false); progress = 0
         publish("Downloading optional model • 0% • no keyboard text is sent")
         worker.execute {

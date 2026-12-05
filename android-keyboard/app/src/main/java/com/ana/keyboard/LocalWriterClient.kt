@@ -49,7 +49,7 @@ class LocalWriterClient(private val context: Context) : Closeable {
         try {
             bound = context.bindService(Intent(context, LocalWriterService::class.java), connection, Context.BIND_AUTO_CREATE)
             if (!bound) complete(Result("", "Android could not start the local writing service."))
-            else main.postDelayed(timeout, 90_000)
+            else main.postDelayed(timeout, 210_000)
         } catch (_: Exception) { complete(Result("", "Local writing service unavailable on this device.")) }
     }
     private fun complete(result: Result) {

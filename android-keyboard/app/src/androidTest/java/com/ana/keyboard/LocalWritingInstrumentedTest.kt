@@ -37,7 +37,7 @@ class LocalWritingInstrumentedTest {
             client = LocalWriterClient(context)
             client!!.start(LocalWritingPolicy.prompt(text, action, language, target), 128) { result = it; latch.countDown() }
         }
-        try { assertTrue("Actual inference timed out", latch.await(95, TimeUnit.SECONDS)) }
+        try { assertTrue("Actual inference timed out", latch.await(215, TimeUnit.SECONDS)) }
         finally { instrumentation.runOnMainSync { client?.close() } }
         val r = result ?: error("No inference result")
         assertEquals("Actual model failed: ${r.error}", "", r.error)
@@ -56,35 +56,35 @@ class LocalWritingInstrumentedTest {
     }
     @Test fun actualEnglishFormalRewriting() {
         val formal = generate(LocalWritingPolicy.Action.FORMAL, "Hey, send me the report.")
-        assertTrue(formal, formal.contains("report", true) && Regex("please|could|kindly|would", RegexOption.IGNORE_CASE).containsMatchIn(formal))
+        assertTrue(formal, formal.contains("report", true) && Regex("send|forward|share", RegexOption.IGNORE_CASE).containsMatchIn(formal) && Regex("please|could|kindly|would|may", RegexOption.IGNORE_CASE).containsMatchIn(formal))
     }
     @Test fun actualEnglishCasualRewriting() {
         val casual = generate(LocalWritingPolicy.Action.CASUAL, "I would be grateful if you could send me the report.")
-        assertTrue(casual, casual.contains("report", true) && !casual.contains("grateful", true))
+        assertTrue(casual, casual.contains("report", true) && Regex("send|forward|share", RegexOption.IGNORE_CASE).containsMatchIn(casual) && !casual.contains("grateful", true))
     }
     @Test fun actualEnglishConciseRewriting() {
         val source = "At this point in time, I would like to ask you to send me the report."
         val concise = generate(LocalWritingPolicy.Action.CONCISE, source)
-        assertTrue(concise, concise.contains("report", true) && concise.length < source.length)
+        assertTrue(concise, concise.contains("report", true) && Regex("send|forward|share", RegexOption.IGNORE_CASE).containsMatchIn(concise) && concise.length < source.length)
     }
     @Test fun actualGermanFormalRewriting() {
         val formal = generate(LocalWritingPolicy.Action.FORMAL, "Schick mir den Bericht.", "de")
-        assertTrue(formal, formal.contains("Bericht") && Regex("bitte|könnten|würden", RegexOption.IGNORE_CASE).containsMatchIn(formal))
+        assertTrue(formal, formal.contains("Bericht") && Regex("send|schick|zukommen|übermittel", RegexOption.IGNORE_CASE).containsMatchIn(formal) && Regex("bitte|könnten|würden", RegexOption.IGNORE_CASE).containsMatchIn(formal))
     }
     @Test fun actualGermanCasualRewriting() {
         val casual = generate(LocalWritingPolicy.Action.CASUAL, "Ich wäre Ihnen dankbar, wenn Sie mir den Bericht senden könnten.", "de")
-        assertTrue(casual, casual.contains("Bericht") && !casual.contains("Ihnen"))
+        assertTrue(casual, casual.contains("Bericht") && Regex("send|schick|zukommen|übermittel", RegexOption.IGNORE_CASE).containsMatchIn(casual) && !casual.contains("Ihnen"))
     }
     @Test fun actualGermanConciseRewriting() {
         val source = "Zu diesem Zeitpunkt möchte ich Sie darum bitten, mir den Bericht zu senden."
         val concise = generate(LocalWritingPolicy.Action.CONCISE, source, "de")
-        assertTrue(concise, concise.contains("Bericht") && concise.length < source.length)
+        assertTrue(concise, concise.contains("Bericht") && Regex("send|schick|zukommen|übermittel", RegexOption.IGNORE_CASE).containsMatchIn(concise) && concise.length < source.length)
     }
     @Test fun actualEnglishGermanTranslationBothDirections() {
         val german = generate(LocalWritingPolicy.Action.TRANSLATE, "Good morning.", "en", "de")
         assertTrue(german, german.trim().startsWith("Guten Morgen", true))
         val english = generate(LocalWritingPolicy.Action.TRANSLATE, "Vielen Dank.", "de", "en")
-        assertTrue(english, english.contains("thank", true))
+        assertTrue(english, Regex("^(thank|many thanks)", RegexOption.IGNORE_CASE).containsMatchIn(english.trim()))
     }
     @Test fun integrityChecksRejectTruncationCorruptionAndUntrustedHosts() {
         val bytes = "GGUFtest".toByteArray()
@@ -157,7 +157,7 @@ class LocalWritingInstrumentedTest {
             local.click()
             val correct = device.wait(Until.findObject(By.text("Correct").pkg(context.packageName)), 5000) ?: error("Local tools menu missing")
             correct.click()
-            val accept = device.wait(Until.findObject(By.text("Accept").pkg(context.packageName)), 90_000) ?: error("Local inference preview missing")
+            val accept = device.wait(Until.findObject(By.text("Accept").pkg(context.packageName)), 210_000) ?: error("Local inference preview missing")
             instrumentation.runOnMainSync { assertEquals("She go to school every day.", active.editor.text.toString()) }
             accept.click()
             SystemClock.sleep(200)

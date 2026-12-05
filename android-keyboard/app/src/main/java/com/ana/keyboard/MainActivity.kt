@@ -795,7 +795,7 @@ class MainActivity : Activity() {
         currentScreen = "local_writing"
         val root = page("Local writing")
         root.addView(infoCard("On-device tools", "Correct, Formal, Casual, Concise and English/German translation use the optional local model. Tap Local above the keys, select a tool, then review and Accept or Reject. No cloud fallback and no automatic download."))
-        root.addView(infoCard("Small model, short passages", "Qwen2.5 0.5B Q5 • 522 MB • Apache 2.0. Supports English/German passages up to 400 characters. It can make mistakes or change meaning: review every suggestion. Other languages and acoustic speech recognition are not provided by this model. Requires 64-bit Android, 3 GB RAM and enough available memory. Speed, temperature and battery use vary by device."))
+        root.addView(infoCard("Small model, short passages", "Qwen2.5 1.5B Q4 • 1.12 GB • Apache 2.0. Supports English/German passages up to 400 characters. It can make mistakes or change meaning: review every suggestion. Other languages and acoustic speech recognition are not provided by this model. Requires 64-bit Android, 4 GB RAM and enough available memory. Speed, temperature and battery use vary by device."))
         val prefs = getSharedPreferences("ana_keyboard_settings", MODE_PRIVATE)
         listOf("en" to "English", "de" to "German").forEach { (tag, label) ->
             root.addView(choiceRow(label, "Local passage language", prefs.getString("local_writing_language", "en") == tag) {
@@ -805,9 +805,9 @@ class MainActivity : Activity() {
         localModelStatus = summary(LocalModelStore.status).also { root.addView(it) }
         LocalModelStore.hardwareIssue(this)?.let { root.addView(infoCard("Device availability", it)) }
         root.addView(actionCard("Check installed model") { LocalModelStore.check(this) })
-        root.addView(actionCard("Download / replace model (522 MB)") {
+        root.addView(actionCard("Download / replace model (1.12 GB)") {
             android.app.AlertDialog.Builder(this).setTitle("Download optional local model?")
-                .setMessage("Downloads 522 MB from Qwen on Hugging Face using the internet. Mobile data charges may apply. SHA-256 and exact size are checked before installation. No keyboard text is sent. Requires about 1.1 GB free storage.\n\nModel: Qwen2.5-0.5B-Instruct Q5_K_M\nLicense: Apache 2.0\nThe model stays on this device and can be removed here.")
+                .setMessage("Downloads 1.12 GB from Qwen on Hugging Face using the internet. Mobile data charges may apply. SHA-256 and exact size are checked before installation. No keyboard text is sent. Requires about 2 GB free storage.\n\nModel: Qwen2.5-1.5B-Instruct Q4_K_M\nLicense: Apache 2.0\nThe model stays on this device and can be removed here.")
                 .setNegativeButton("Cancel", null).setPositiveButton("Download") { _, _ -> LocalModelStore.download(this, consent = true) }.show()
         })
         root.addView(actionCard("Cancel model download") { LocalModelStore.cancelDownload() })

@@ -8,8 +8,8 @@
   "lease": {
     "owner": "finish-unified-2026-12-05T17:22:27.599Z",
     "started_at": "2026-12-05T17:22:27.599Z",
-    "heartbeat_at": "2026-12-05T18:02:54.122734+00:00",
-    "note": "Full native/local model validation continues. Tighten real-IME cursor/source rechecks and voice/toolbar cancellation UI. No APK, no stage advancement, full quality/in-app download checks retained."
+    "heartbeat_at": "2026-12-05T18:22:25.416183+00:00",
+    "note": "0.5B model fails real semantic/language quality checks; trial pinned 1.5B Q4 model with explicit larger download/RAM/storage disclosure and full CI. No failed assertion removed; no stage completion or APK."
   },
   "automation_id": "Automation_a8ceadf460c08191900197ae35a6b035",
   "stages": [
@@ -447,9 +447,30 @@
           "commit": "b809556c1c16f3ea8b080811b4b41954482cc23d",
           "conclusion": "cancelled",
           "detail": "Superseded shortly after start by 303490c7 to strengthen translation-prefix quality checks and execute EN/DE tone tests independently. No completion or test pass is claimed from the cancelled run. Full replacement validation is run 47550627376."
+        },
+        {
+          "type": "GitHub Actions",
+          "run_id": 47550627376,
+          "commit": "303490c7a8a3f4d90bb3f7246dd82ea98d83eff0",
+          "conclusion": "cancelled",
+          "detail": "Superseded by cb4e9c44 to add a selected-passage recheck and correct voice/toolbar cancellation state. No test completion claimed; full run 47551369116 executed replacement checks."
+        },
+        {
+          "type": "GitHub Actions",
+          "run_id": 47551369116,
+          "job_id": 145771637362,
+          "commit": "cb4e9c44c2265e20f6251a2bc374d2bc7f87173d",
+          "artifact_id": 15946601996,
+          "conclusion": "failure",
+          "unit_tests": 65,
+          "android_instrumentation_tests": 63,
+          "failures": 5,
+          "errors": 0,
+          "skipped": 0,
+          "detail": "All 65 units and 58/63 Android tests passed. Actual in-app 522186592-byte download/hash/atomic install passed (27383 ms), cancellation retained existing file, isolated/no-INTERNET runtime and Cloud-AI-off IME Accept passed, all previous regression checks passed. Real 0.5B quality failures: EN/DE Casual lost meaning, EN\u2192DE returned English, DE Formal changed send to call. EN Formal output May I request that you send the report? is valid and exposed an overly narrow politeness assertion; include may while strengthening request-meaning checks. No quality failures are waived. Trial larger pinned 1.5B model and rerun full checks."
         }
       ],
-      "blocking_reason": "Local writing native/model/IME execution is pending CI. Physical-phone microphone/acoustic quality and production on-device speech model/provider download/inference remain unavailable. Stage 5 and stage 6 are incomplete.",
+      "blocking_reason": "0.5B model failed actual rewrite/translation quality. Larger pinned 1.5B Q4 candidate/native/in-app download checks pending. Physical-phone offline speech/model downloads/acoustic accuracy remain unavailable; stages 5\u20136 and final APK are incomplete.",
       "notes": [
         "User-priority voice changes implemented and validated on 11712dd0: independent EN-IN/EN-GB/EN-US/DE-DE/HI-IN selection, 12-second final-result deadline, per-request lifecycle, strict offline engine gate/installed-language checks, explicit OS speech-model download requests, non-destructive live preview, stale-editor protection and guarded raw-transcript fallback.",
         "Recognition remains Android's selected speech service, not Whisper. All 62 unit and 48 emulator tests pass with no skips. Native IME tests use a debug-only scripted speech service; acoustic recognition quality is NOT measured. No actual on-device model download/inference pass is claimed.",

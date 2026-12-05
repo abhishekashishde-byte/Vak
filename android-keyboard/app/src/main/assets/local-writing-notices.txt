@@ -1,8 +1,8 @@
-Optional model: Qwen2.5-0.5B-Instruct GGUF Q5_K_M
+Optional model: Qwen2.5-1.5B-Instruct GGUF Q4_K_M
 Publisher: Qwen Team, Alibaba Cloud
-Model source: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF
-Pinned weights revision: 6dd44a1fb35d11b5d1b28902876ce3cc9e882d0e
-SHA-256: 041474553fcabfc2a2d67903f9d2c2e50bd92528e670da4f33b5d0ce6e59fd55
+Model source: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF
+Pinned weights revision: dd26da440ef0330c47919d1ecae0966d24022222
+SHA-256: 6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e
 License: Apache 2.0; weights are downloaded only with user consent and are not included in the APK.
 
 

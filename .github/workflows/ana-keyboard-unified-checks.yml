@@ -16,7 +16,7 @@ concurrency:
 jobs:
   foundation:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     env:
       ORG_GRADLE_PROJECT_anaAbis: x86_64
     steps:
@@ -36,17 +36,17 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/ana-model
-          key: ana-qwen-q5-041474553fcabfc2a2d67903f9d2c2e50bd92528e670da4f33b5d0ce6e59fd55
+          key: ana-qwen-q4-6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e
       - name: Prepare actual pinned local model for inference tests
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/ana-model"
           model_file="$RUNNER_TEMP/ana-model/qwen.gguf"
           if [ ! -f "$model_file" ]; then
-            curl --fail --location --retry 3 'https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/6dd44a1fb35d11b5d1b28902876ce3cc9e882d0e/qwen2.5-0.5b-instruct-q5_k_m.gguf?download=true' -o "$model_file"
+            curl --fail --location --retry 3 'https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/dd26da440ef0330c47919d1ecae0966d24022222/qwen2.5-1.5b-instruct-q4_k_m.gguf?download=true' -o "$model_file"
           fi
-          echo "041474553fcabfc2a2d67903f9d2c2e50bd92528e670da4f33b5d0ce6e59fd55  $model_file" | sha256sum --check
-          test "$(stat -c%s "$model_file")" = 522186592
+          echo "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e  $model_file" | sha256sum --check
+          test "$(stat -c%s "$model_file")" = 1117320736
       - name: Prepare launcher icon
         run: |
           mkdir -p android-keyboard/app/src/main/res/drawable-nodpi
@@ -87,7 +87,7 @@ jobs:
             adb push "$RUNNER_TEMP/ana-model/qwen.gguf" /data/local/tmp/ana-qwen.gguf
             adb shell chmod 644 /data/local/tmp/ana-qwen.gguf
             adb shell run-as com.ana.keyboard mkdir -p no_backup/local-writing
-            adb shell run-as com.ana.keyboard cp /data/local/tmp/ana-qwen.gguf no_backup/local-writing/qwen2.5-0.5b-instruct-q5_k_m.gguf
+            adb shell run-as com.ana.keyboard cp /data/local/tmp/ana-qwen.gguf no_backup/local-writing/qwen2.5-1.5b-instruct-q4_k_m.gguf
             gradle :app:connectedDebugAndroidTest --stacktrace
             adb logcat -d -s AnaTypingBenchmark:I AnaGifValidation:I AnaVoiceCapability:I AnaBackgroundValidation:I AnaLocalWriting:I
       - name: Summarize actual test execution
