@@ -498,6 +498,16 @@
           "commit": "e9f4cfd6d32985b1091c19dc6a37534f00a94777",
           "conclusion": "failure",
           "detail": "Emulator runner executes each script line separately, so a multiline failure handler caused a shell syntax error before Android tests. Keep diagnostics and original failure code on one line."
+        },
+        {
+          "type": "GitHub Actions",
+          "run_id": 47578688141,
+          "commit": "c2361434e2675cca07dded557d7dd20c411b40e7",
+          "conclusion": "failure",
+          "android_instrumentation_tests": 63,
+          "failures": 1,
+          "skipped": 0,
+          "detail": "62 of 63 Android tests passed, including prior editor focus failures. German Casual echoed the formal source. Simplify instruction and demonstrate both pronoun changes and polite indirect request rewriting."
         }
       ],
       "blocking_reason": "Revised translation prompt and optimized native debug inference await CI. Real offline speech and phone acoustic quality still require a supported physical phone.",
