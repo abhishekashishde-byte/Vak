@@ -4,13 +4,8 @@
   "branch": "ana/keyboard-unified-2026-12",
   "base_commit": "4956bd51a7c13fd3bc48f322eedbb03d1f80a90f",
   "delivery_policy": "One final combined APK only after all six stages pass; no intermediate APK delivery",
-  "next_stage": 4,
-  "lease": {
-    "owner": "stage-4-clipboard-emoji-editing-2026-12-05T14:14:58.097Z",
-    "started_at": "2026-12-05T14:14:58.097Z",
-    "note": "Authorized stage 4 and larger per-entry clipboard text capacity; wait for clearance.",
-    "heartbeat_at": "2026-12-05T16:23:07.544Z"
-  },
+  "next_stage": 5,
+  "lease": null,
   "automation_id": "Automation_a8ceadf460c08191900197ae35a6b035",
   "stages": [
     {
@@ -159,7 +154,7 @@
     {
       "number": 4,
       "title": "Clipboard, emoji and editing",
-      "status": "in_progress",
+      "status": "complete",
       "acceptance": [
         "Capture clipboard changes while IME active and current clip on input-view start; 20 clips, pins/search/delete and safe image paste",
         "Context-aware OTP quick paste and 60-second expiry with actual removal, scheduled/live and restart cleanup; do not treat postcodes as OTP by length alone",
@@ -253,14 +248,63 @@
           "failures": 1,
           "skipped": 0,
           "detail": "37 instrumentation tests passed, including actual emoji skin-tone popup/backspace callbacks and all clipboard backend/privacy/timer checks. One real-IME test selected Android SystemUI's Clipboard overlay instead of Ana's Clipboard toolbar icon; artifact log identifies package com.android.systemui/id/clipboard_ui. Scoping UI selectors to com.ana.keyboard; retaining the full long-paste/wrapped-row/editing assertions."
+        },
+        {
+          "type": "GitHub Actions",
+          "run_id": 47541733598,
+          "job_id": 145741284576,
+          "commit": "38fc36e15f2d4bbb3866a64b5f0293e0c4a4e849",
+          "url": "https://github.com/abhishekashishde-byte/Vak/actions/runs/47541733598",
+          "conclusion": "success",
+          "unit_tests": 60,
+          "android_instrumentation_tests": 38,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "artifact_id": 15941727538,
+          "checks": [
+            "All existing unit and Android Keystore/migration/typing/entity/Autofill regression tests",
+            "Full 20,000 Unicode character clipboard storage and real active-IME multiline paste with whitespace preservation",
+            "Capture while IME visible, skip hidden IME, capture current clip on input-view start",
+            "Password/private-app/Incognito gates, OTP-only paste without learning or history, postcode false-positive checks",
+            "Actual matching system clipboard removal after a live 60-second timer, cache cleanup, restart expiry and newer-clip protection",
+            "20-item cap, encrypted persistence, pins, search, deletion and no re-capture of dismissed copy timestamps",
+            "Emoji search, categories, encrypted/private-gated recents, actual skin-tone popup selection and in-drawer Backspace callbacks",
+            "Native visual-row Up/Down in wrapped paragraphs, grapheme-aware movement/deletion, selection, Select all/Cut/Copy/Paste/Undo/Redo",
+            "Unsupported editor and MIME/URI/read-grant rejection; bounded validated GIF cache serves without provider-initiated network",
+            "Live GIF trending/search and actual validated GIF download"
+          ],
+          "live_gif_validation": {
+            "trending_results": 18,
+            "search_results": 18,
+            "download_bytes": 764088,
+            "elapsed_ms": 1318
+          },
+          "emulator_cpu_dispatch_and_draw_ms": {
+            "median": 0.775964,
+            "p95": 1.179344,
+            "samples": 150
+          },
+          "limitations": [
+            "API-35 emulator coverage; physical-device, API-28/29 and third-party receiving-app/provider regression remain stage 6.",
+            "Timer removal runs while the process can execute; after process death or loss of default-IME clipboard access, expiry is enforced on the next eligible restart/read.",
+            "Rich image/GIF paste and native editing commands depend on receiving-app MIME, grant, selection and undo support.",
+            "Emoji inventory is a curated offline catalog; glyph rendering depends on Android/font support.",
+            "CPU event/draw timings are not physical touch-to-screen presentation latency."
+          ]
         }
       ],
       "blocking_reason": null,
       "notes": [
-        "All product features implemented. Final all-tests run pending after package-scoped selectors corrected a SystemUI overlay collision. No stages advanced and no intermediate APK delivered.",
-        "OTP quick paste is a narrow exception to the protected-field suggestion gate; passwords, no-learning fields, private apps and Incognito still deny all clipboard reads. OTP content is volatile only; only content-free copy timestamps are retained to prevent re-capture."
+        "Clipboard capacity increased from 800 to 20,000 Unicode characters per entry, 20 total entries. Whitespace/newlines and full payload paste are verified; settings disclose the cap.",
+        "Clipboard capture happens while the IME is visible and on input-view start. Deleted/cleared source timestamps prevent old current clips from reappearing until a new copy.",
+        "OTP quick paste is a narrow exception to the protected-field suggestion gate; passwords, no-learning fields, private apps and Incognito deny clipboard text reads. OTP content is volatile only; content-free timestamps prevent re-capture and allow metadata-only cleanup.",
+        "Search uses local drawer keys so it never writes into the receiving editor. GIFs are explicitly online in the picker and are downloaded/validated before local rich-content sharing.",
+        "All final 60 unit and 38 Android instrumentation tests passed without skips. Earlier failed runs remain recorded with their fixes.",
+        "Version/signing unchanged and no intermediate APK delivered; stage 5 is next."
       ],
-      "implementation_commit": "1dac456e43cad0651de5bd6a4c01dc938b25ff41"
+      "implementation_commit": "38fc36e15f2d4bbb3866a64b5f0293e0c4a4e849",
+      "evidence_document": "docs/ana-keyboard-unified/stage-4-validation.md"
     },
     {
       "number": 5,
