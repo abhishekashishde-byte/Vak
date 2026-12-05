@@ -107,8 +107,9 @@ class ClipboardSession(
         }
         fun clearMatching(manager: ClipboardManager, expected: ClipboardSnapshot) {
             try {
-                val current = read(manager)
-                if (current?.copiedAt == expected.copiedAt && current.text == expected.text) manager.clearPrimaryClip()
+                // Cleanup must not read a newly copied password if the field changed meanwhile.
+                val description = manager.primaryClipDescription
+                if (description?.timestamp == expected.copiedAt && description.label?.toString().orEmpty() == expected.label) manager.clearPrimaryClip()
             } catch (_: Exception) { /* Android may deny access after the default IME changes. */ }
         }
     }

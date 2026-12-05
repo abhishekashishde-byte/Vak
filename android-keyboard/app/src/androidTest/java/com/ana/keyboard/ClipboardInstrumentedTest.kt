@@ -77,8 +77,8 @@ class ClipboardInstrumentedTest {
         assertTrue(KeyboardPrefs.clipboardItems(context).isEmpty())
     }
     @Test fun liveSixtySecondCleanupFiresWhileDrawerIsClosed() {
-        instrumentation.uiAutomation.executeShellCommand("ime enable com.ana.keyboard/.AnaKeyboardService").close()
-        instrumentation.uiAutomation.executeShellCommand("ime set com.ana.keyboard/.AnaKeyboardService").close()
+        androidx.test.uiautomator.UiDevice.getInstance(instrumentation).executeShellCommand("ime enable com.ana.keyboard/.AnaKeyboardService")
+        androidx.test.uiautomator.UiDevice.getInstance(instrumentation).executeShellCommand("ime set com.ana.keyboard/.AnaKeyboardService")
         val manager = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
         val expired = CountDownLatch(1)
         val started = System.currentTimeMillis()

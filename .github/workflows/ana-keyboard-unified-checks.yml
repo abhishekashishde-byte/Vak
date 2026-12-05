@@ -56,7 +56,7 @@ jobs:
           working-directory: android-keyboard
           script: |
             gradle :app:connectedDebugAndroidTest --stacktrace
-            adb logcat -d -s AnaTypingBenchmark:I
+            adb logcat -d -s AnaTypingBenchmark:I AnaGifValidation:I
       - name: Summarize actual test execution
         if: always()
         run: |
@@ -67,6 +67,9 @@ jobs:
               for report in sorted(base.rglob('TEST-*.xml')):
                   suite = ET.parse(report).getroot()
                   print(suite.attrib)
+                  for case in suite.iter('testcase'):
+                      for failure in list(case.findall('failure')) + list(case.findall('error')):
+                          print(case.attrib, failure.attrib, (failure.text or '')[:4000])
           PYTEST
       - name: Keep verification reports
         if: always()
