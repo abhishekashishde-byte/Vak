@@ -28,6 +28,10 @@ class SettingsKeyboardPreviewView(context: Context) : LinearLayout(context), Ana
     private val keyboard = AnaKeyboardView(context).apply {
         listener = this@SettingsKeyboardPreviewView
     }
+    private val backdrop = KeyboardBackdropView(context).apply {
+        onMediaChanged = { keyboard.setMediaBehindKeys(it) }
+        addView(keyboard, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+    }
     private val suggestionEngine = LocalSuggestionEngine(context, onResult = { _, _, _ -> Unit })
     private val text = StringBuilder()
     private var lastSpaceAt = 0L
@@ -37,7 +41,7 @@ class SettingsKeyboardPreviewView(context: Context) : LinearLayout(context), Ana
         setBackgroundColor(Color.rgb(26, 26, 26))
         addView(output, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(58)))
         addView(
-            keyboard,
+            backdrop,
             LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(KeyboardSizing.keyboardHeightDp(context)))
         )
         suggestionEngine.setLanguage(KeyboardPrefs.inputBadge(context))
@@ -46,7 +50,7 @@ class SettingsKeyboardPreviewView(context: Context) : LinearLayout(context), Ana
 
     fun refreshFromSettings() {
         suggestionEngine.setLanguage(KeyboardPrefs.inputBadge(context))
-        keyboard.layoutParams = keyboard.layoutParams.apply {
+        backdrop.layoutParams = backdrop.layoutParams.apply {
             height = dp(KeyboardSizing.keyboardHeightDp(context))
         }
         keyboard.refreshPreferences()
@@ -161,23 +165,7 @@ class SettingsKeyboardPreviewView(context: Context) : LinearLayout(context), Ana
     }
 
     private fun loadBackground() {
-        val stored = KeyboardPrefs.backgroundUri(context)
-        if (stored.isBlank()) {
-            keyboard.setBackgroundBitmap(null)
-            return
-        }
-        try {
-            val uri = Uri.parse(stored)
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-            var sample = 1
-            while (bounds.outWidth / sample > 1200 || bounds.outHeight / sample > 900) sample *= 2
-            val options = BitmapFactory.Options().apply { inSampleSize = sample }
-            val bitmap = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
-            keyboard.setBackgroundBitmap(bitmap)
-        } catch (_: Exception) {
-            keyboard.setBackgroundBitmap(null)
-        }
+        backdrop.refresh()
     }
 
     override fun onDetachedFromWindow() {

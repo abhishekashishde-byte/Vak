@@ -8,7 +8,7 @@
   "lease": {
     "owner": "voice-background-2026-12-05T16:33:44.457Z",
     "started_at": "2026-12-05T16:33:44.457Z",
-    "heartbeat_at": "2026-12-05T16:33:44.457Z",
+    "heartbeat_at": "2026-12-05T16:47:13.153Z",
     "note": "User prioritized poor dictation recognition and requested GIF/video moving backgrounds. Investigate stage-5 voice; add animated-background acceptance without declaring later stages complete."
   },
   "automation_id": "Automation_a8ceadf460c08191900197ae35a6b035",
@@ -323,8 +323,23 @@
         "Verify local runtime can operate from a keyboard service on supported hardware; record actual resource/latency/quality results and blockers",
         "User-priority dictation reliability: explicit spoken language/provider status, preserve partial/final speech across sessions and cancellation, prevent stale results or misleading success; validate with recognizer/session tests and record real-audio accuracy limits"
       ],
-      "validation": [],
-      "blocking_reason": null
+      "validation": [
+        {
+          "type": "local static checks",
+          "conclusion": "success",
+          "checks": [
+            "git diff --check",
+            "Android XML parsed",
+            "Workflow YAML parsed"
+          ]
+        }
+      ],
+      "blocking_reason": null,
+      "notes": [
+        "User-priority voice implementation: independent EN-IN/EN-GB/EN-US/DE-DE/HI-IN selection, 12-second final-result deadline, per-request lifecycle, strict offline engine gate and installed-language checks, explicitly requested system model download, non-destructive live preview, stale-editor protection and guarded raw-transcript fallback.",
+        "Recognition remains Android's selected speech service, not Whisper. No real microphone/acoustic-quality result is claimed. Native scripted-service, controller and editor regression tests added; Actions execution pending.",
+        "Local grammar/Formal/Casual/Concise rewrite and translation runtime/model integration remain pending; stage 5 is not complete. Physical-device speech/model quality and runtime eligibility remain required."
+      ]
     },
     {
       "number": 6,
@@ -340,7 +355,10 @@
         "User-selected animated GIF or video keyboard background, muted and looping, readable keys, lifecycle/battery-safe pause/resume, safe file handling, static fallback and regression checks"
       ],
       "validation": [],
-      "blocking_reason": null
+      "blocking_reason": null,
+      "notes": [
+        "User-authorized moving backgrounds added as preparatory UI work: private bounded GIF/MP4/image imports, independent animation layer, muted looping video, lifecycle/microphone/power/reduced-animation pause and fallback. Real decoding/frame/pause tests added; validation pending. Stage 6 remains pending."
+      ]
     }
   ]
 }

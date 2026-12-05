@@ -61,7 +61,7 @@ jobs:
             adb shell wm dismiss-keyguard
             adb shell settings put secure show_ime_with_hard_keyboard 1
             gradle :app:connectedDebugAndroidTest --stacktrace
-            adb logcat -d -s AnaTypingBenchmark:I AnaGifValidation:I
+            adb logcat -d -s AnaTypingBenchmark:I AnaGifValidation:I AnaVoiceCapability:I AnaBackgroundValidation:I
       - name: Summarize actual test execution
         if: always()
         run: |

@@ -72,6 +72,8 @@ class AnaKeyboardView @JvmOverloads constructor(
     private var placed = emptyList<PlacedKey>()
     private var active: PlacedKey? = null
     private var backgroundBitmap: Bitmap? = null
+    private var mediaBehindKeys = false
+    fun setMediaBehindKeys(value: Boolean) { mediaBehindKeys = value; invalidate() }
     private var alternatePopup: AlternatePopup? = null
     private var backspaceRepeated = false
     private var cachedPalette: Palette? = null
@@ -444,9 +446,14 @@ class AnaKeyboardView @JvmOverloads constructor(
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val colors = palette()
-        canvas.drawColor(colors.background)
-        KeyboardBackgrounds.draw(canvas, width, height, backgroundPreset, keyPaint)
-        drawBackgroundImage(canvas)
+        if (!mediaBehindKeys) {
+            canvas.drawColor(colors.background)
+            KeyboardBackgrounds.draw(canvas, width, height, backgroundPreset, keyPaint)
+            drawBackgroundImage(canvas)
+        } else {
+            val alpha = (backgroundTintPercent * 255 / 100).coerceIn(0, 204)
+            canvas.drawColor(Color.argb(alpha, 0, 0, 0))
+        }
         if (placed.isEmpty()) placed = layoutKeys()
 
         placed.forEach { item ->

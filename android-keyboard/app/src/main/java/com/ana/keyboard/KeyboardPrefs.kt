@@ -384,14 +384,21 @@ object KeyboardPrefs {
     fun setVoiceTypingEnabled(context: Context, enabled: Boolean) = prefs(context).edit().putBoolean(KEY_VOICE_TYPING, enabled).apply()
 
     fun dictationMode(context: Context): String {
-        val value = prefs(context).getString(KEY_DICTATION_MODE, "clean") ?: "clean"
-        return value.takeIf { it in setOf("exact", "clean") } ?: "clean"
+        val value = prefs(context).getString(KEY_DICTATION_MODE, "exact") ?: "exact"
+        return value.takeIf { it in setOf("exact", "clean") } ?: "exact"
     }
     fun setDictationMode(context: Context, value: String) =
         prefs(context).edit().putString(KEY_DICTATION_MODE, value.takeIf { it in setOf("exact", "clean") } ?: "clean").apply()
 
     fun preferOnDeviceDictation(context: Context): Boolean = prefs(context).getBoolean(KEY_PREFER_ON_DEVICE_DICTATION, false)
     fun setPreferOnDeviceDictation(context: Context, enabled: Boolean) = prefs(context).edit().putBoolean(KEY_PREFER_ON_DEVICE_DICTATION, enabled).apply()
+
+    fun spokenLanguage(context: Context): String = VoiceLanguage.valid(prefs(context).getString("spoken_language_v1", "en-IN").orEmpty())
+    fun setSpokenLanguage(context: Context, language: String) = prefs(context).edit().putString("spoken_language_v1", VoiceLanguage.valid(language)).apply()
+    fun strictOfflineVoice(context: Context): Boolean = prefs(context).getBoolean("strict_offline_voice_v1", false)
+    fun setStrictOfflineVoice(context: Context, enabled: Boolean) = prefs(context).edit().putBoolean("strict_offline_voice_v1", enabled).apply()
+    fun animateBackground(context: Context): Boolean = prefs(context).getBoolean("animate_background_v1", true)
+    fun setAnimateBackground(context: Context, enabled: Boolean) = prefs(context).edit().putBoolean("animate_background_v1", enabled).apply()
 
     fun privacyShieldEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_PRIVACY_SHIELD, true)
     fun setPrivacyShieldEnabled(context: Context, enabled: Boolean) = prefs(context).edit().putBoolean(KEY_PRIVACY_SHIELD, enabled).apply()

@@ -63,6 +63,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     private lateinit var correctionPreviewText: TextView
 
     private var voiceButton: ImageButton? = null
+    private lateinit var keyboardBackdrop: KeyboardBackdropView
     private var appAiButton: Button? = null
     private val aiButtons = mutableListOf<Button>()
     private val suggestionButtons = mutableListOf<TextView>()
@@ -173,23 +174,15 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     private var typingIdleSawLetter = false
     private var typingIdleSawPunctuation = false
 
-    private var speechRecognizer: SpeechRecognizer? = null
+    private var voiceController: VoiceRecognitionController? = null
     private var voiceListening = false
     private var voiceFinalizing = false
-    private var voiceStopRequested = false
-    private var voiceResultHandled = false
-    private var lastVoicePartial = ""
-    private var voiceRecognizerOnDevice = false
-    private var onDeviceVoiceFailedThisSession = false
-    private var voiceSessionId = 0L
+    @Volatile private var voiceEpoch = 0L
+    private var voiceEditorEpoch = 0L
+    private var voiceTarget: VoiceEditorTarget? = null
     private enum class VoiceMode { DICTATE, EDIT_COMMAND }
     private var voiceMode = VoiceMode.DICTATE
     private var voiceEditSource: ActionText? = null
-    private val voiceFinalizeTimeout = Runnable {
-        if (!voiceFinalizing || voiceResultHandled) return@Runnable
-        try { speechRecognizer?.cancel() } catch (_: Exception) {}
-        completeVoiceRecognition("", fromTimeout = true)
-    }
 
     private enum class SuggestionKind { WORD, NEXT_WORD, IMAGE, EMOJI, CLIPBOARD, ENTITY, SAVE_ENTITY }
     private data class SuggestionEntry(
@@ -392,6 +385,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
                         clearSuggestions()
                         hidePanels()
                         keyboard.visibility = View.VISIBLE
+                        if (::keyboardBackdrop.isInitialized) keyboardBackdrop.visibility = View.VISIBLE
                     }
                     updateAiAvailability()
                     showStatus(if (enabled) "INCOGNITO • learning, clipboard history and Ana AI are off" else defaultStatus())
@@ -401,7 +395,9 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
             if (KeyboardPrefs.voiceTypingEnabled(this)) {
                 if (show("voice_edit")) toolbar.addView(actionButton("Voice edit") { startVoiceEditCommand() }.also { aiButtons += it })
                 if (show("voice")) {
-                    voiceButton = iconButton(R.drawable.ic_mic, "Voice typing") { toggleVoiceTyping() }
+                    voiceButton = iconButton(R.drawable.ic_mic, "Voice typing") { toggleVoiceTyping() }.apply {
+                        setOnLongClickListener { showVoiceLanguageMenu(this); true }
+                    }
                         .also { toolbar.addView(it) }
                 }
             }
@@ -603,7 +599,12 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
 
         editingPanel = EditingPanelView(this) { handleEditingAction(it) }.apply { visibility = View.GONE }
         contentHost.addView(editingPanel, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        contentHost.addView(keyboard, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        if (::keyboardBackdrop.isInitialized) keyboardBackdrop.dispose()
+        keyboardBackdrop = KeyboardBackdropView(this).apply {
+            onMediaChanged = { keyboard.setMediaBehindKeys(it) }
+            addView(keyboard, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        }
+        contentHost.addView(keyboardBackdrop, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         contentHost.addView(emojiPanel, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         contentHost.addView(clipboardPanel, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         contentHost.addView(translationPicker, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -629,6 +630,8 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     }
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
+        stopVoiceTyping(false)
+        voiceEditorEpoch++
         finishEntitySession()
         super.onStartInput(attribute, restarting)
         clipboardActive = false
@@ -691,6 +694,8 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        stopVoiceTyping(false)
+        if (::keyboardBackdrop.isInitialized) keyboardBackdrop.setPlaybackAllowed(false)
         clipboardActive = false
         clipboardSession.hide()
         syncQuickClipboard()
@@ -698,6 +703,8 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     }
 
     override fun onFinishInput() {
+        stopVoiceTyping(false)
+        voiceEditorEpoch++
         clipboardActive = false
         clipboardSession.hide()
         syncQuickClipboard()
@@ -783,6 +790,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         if (::translationPicker.isInitialized) translationPicker.visibility = View.GONE
         if (::inputLanguagePicker.isInitialized) inputLanguagePicker.visibility = View.GONE
         if (::keyboard.isInitialized) keyboard.visibility = View.GONE
+        if (::keyboardBackdrop.isInitialized) keyboardBackdrop.visibility = View.GONE
     }
 
     private fun showEmojiPanel() {
@@ -864,6 +872,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     private fun showLetterKeyboard() {
         hidePanels()
         keyboard.visibility = View.VISIBLE
+        if (::keyboardBackdrop.isInitialized) keyboardBackdrop.visibility = View.VISIBLE
         requestSuggestionsSoon()
     }
 
@@ -2015,24 +2024,9 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     }
 
     private fun loadBackgroundImage() {
-        if (!::keyboard.isInitialized) return
-        val stored = KeyboardPrefs.backgroundUri(this)
-        if (stored.isBlank()) {
-            keyboard.setBackgroundBitmap(null)
-            return
-        }
-        try {
-            val uri = Uri.parse(stored)
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-            var sample = 1
-            while (bounds.outWidth / sample > 1400 || bounds.outHeight / sample > 1000) sample *= 2
-            val options = BitmapFactory.Options().apply { inSampleSize = sample }
-            val bitmap = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
-            keyboard.setBackgroundBitmap(bitmap)
-        } catch (_: Exception) {
-            keyboard.setBackgroundBitmap(null)
-        }
+        if (!::keyboardBackdrop.isInitialized) return
+        keyboardBackdrop.setPlaybackAllowed(true)
+        keyboardBackdrop.refresh()
     }
 
     private fun editorAcceptsMime(mimeType: String): Boolean = RichContentInserter.accepts(currentInputEditorInfo, mimeType)
@@ -2185,161 +2179,74 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     private fun setVoiceListeningUi(listening: Boolean) {
         voiceButton?.setImageResource(if (listening) R.drawable.ic_stop else R.drawable.ic_mic)
         voiceButton?.contentDescription = if (listening) "Stop voice typing" else "Voice typing"
+        if (::keyboardBackdrop.isInitialized) keyboardBackdrop.setPlaybackAllowed(!listening && !voiceFinalizing)
     }
 
-    private fun recycleSpeechRecognizer() {
-        val old = speechRecognizer
-        speechRecognizer = null
-        try { old?.cancel() } catch (_: Exception) {}
-        try { old?.destroy() } catch (_: Exception) {}
+    private fun showVoiceLanguageMenu(anchor: View) {
+        if (voiceListening || voiceFinalizing) { showStatus("Finish dictation before changing its language"); return }
+        android.widget.PopupMenu(this, anchor).apply {
+            VoiceLanguage.choices.forEach { (tag, label) ->
+                menu.add(label).setOnMenuItemClickListener {
+                    KeyboardPrefs.setSpokenLanguage(this@AnaKeyboardService, tag)
+                    showStatus("Speech: $label • independent of keyboard layout")
+                    true
+                }
+            }
+            show()
+        }
     }
 
     private fun startVoiceTyping() {
-        if (!KeyboardPrefs.voiceTypingEnabled(this)) {
-            showStatus("Voice typing is turned off in settings")
-            return
-        }
-        if (isSensitiveField()) {
-            showStatus("Voice typing is disabled in private fields")
-            return
-        }
-        if (KeyboardPrefs.incognitoEnabled(this)) {
-            showStatus("Voice typing is disabled in Incognito mode")
-            return
+        if (!KeyboardPrefs.voiceTypingEnabled(this)) { showStatus("Voice typing is turned off in settings"); return }
+        if (isSensitiveField() || KeyboardPrefs.incognitoEnabled(this)) { showStatus("Voice typing is disabled in this private context"); return }
+        if (voiceMode == VoiceMode.EDIT_COMMAND && (KeyboardPrefs.strictOfflineVoice(this) || !isAppAiAllowed())) {
+            showStatus("Voice edit uses Cloud AI and is unavailable with strict offline voice"); return
         }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             startActivity(Intent(this, MicrophonePermissionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            showStatus("Allow microphone permission, then tap the microphone again")
-            return
+            showStatus("Allow microphone permission, then tap the microphone again"); return
         }
-        val standardAvailable = SpeechRecognizer.isRecognitionAvailable(this)
-        val canUseOnDevice = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
-        if (!standardAvailable && !canUseOnDevice) {
-            showStatus("Android speech service is unavailable — microphone permission is already separate")
-            return
-        }
-
-        // Build a fresh recognizer for every dictation session. Some Android
-        // speech services remain BUSY/CLIENT-broken after a completed/cancelled
-        // session even though microphone permission is still granted.
-        voiceSessionId += 1
-        val sessionId = voiceSessionId
-        recycleSpeechRecognizer()
-
-        val preferOnDevice = KeyboardPrefs.preferOnDeviceDictation(this)
-        voiceRecognizerOnDevice = (preferOnDevice && canUseOnDevice && !onDeviceVoiceFailedThisSession) ||
-            (!standardAvailable && canUseOnDevice)
-        speechRecognizer = if (voiceRecognizerOnDevice && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
-        } else {
-            SpeechRecognizer.createSpeechRecognizer(this)
-        }
-        speechRecognizer = speechRecognizer?.apply {
-            setRecognitionListener(object : RecognitionListener {
-                    override fun onReadyForSpeech(params: Bundle?) {
-                        if (sessionId != voiceSessionId || voiceResultHandled) return
-                        if (voiceStopRequested) {
-                            voiceListening = false
-                            voiceFinalizing = true
-                            showStatus("Finishing dictation…")
-                            return
-                        }
-                        voiceListening = true
-                        voiceFinalizing = false
-                        setVoiceListeningUi(true)
-                        showStatus(if (voiceMode == VoiceMode.EDIT_COMMAND) "Listening for edit instruction…" else if (voiceRecognizerOnDevice) "Listening on device…" else "Listening…")
-                    }
-                    override fun onBeginningOfSpeech() = Unit
-                    override fun onRmsChanged(rmsdB: Float) = Unit
-                    override fun onBufferReceived(buffer: ByteArray?) = Unit
-                    override fun onEndOfSpeech() {
-                        if (sessionId != voiceSessionId) return
-                        if (!voiceResultHandled) {
-                            voiceFinalizing = true
-                            voiceListening = false
-                            showStatus("Finishing dictation…")
-                            mainHandler.removeCallbacks(voiceFinalizeTimeout)
-                            mainHandler.postDelayed(voiceFinalizeTimeout, 2800)
-                        }
-                    }
-                    override fun onError(error: Int) {
-                        if (sessionId != voiceSessionId || voiceResultHandled) return
-                        if (voiceRecognizerOnDevice && VoiceDictationPolicy.shouldFallbackFromOnDevice(error)) {
-                            onDeviceVoiceFailedThisSession = true
-                        }
-                        if (VoiceDictationPolicy.shouldRecycleRecognizer(error)) {
-                            val failedRecognizer = speechRecognizer
-                            speechRecognizer = null
-                            mainHandler.post { try { failedRecognizer?.destroy() } catch (_: Exception) {} }
-                        }
-                        val fallback = VoiceDictationPolicy.bestText("", lastVoicePartial)
-                        if (fallback.isNotBlank()) {
-                            completeVoiceRecognition(fallback)
-                        } else {
-                            voiceResultHandled = true
-                            voiceListening = false
-                            voiceFinalizing = false
-                            mainHandler.removeCallbacks(voiceFinalizeTimeout)
-                            try {
-                                currentInputConnection?.setComposingText("", 1)
-                                currentInputConnection?.finishComposingText()
-                            } catch (_: Exception) {}
-                            setVoiceListeningUi(false)
-                            showStatus(voiceErrorMessage(error))
-                        }
-                    }
-                    override fun onResults(results: Bundle?) {
-                        if (sessionId != voiceSessionId || voiceResultHandled) return
-                        val finalText = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                        completeVoiceRecognition(VoiceDictationPolicy.bestText(finalText, lastVoicePartial))
-                    }
-                    override fun onPartialResults(partialResults: Bundle?) {
-                        if (sessionId != voiceSessionId || voiceResultHandled) return
-                        val partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim().orEmpty()
-                        if (partial.isBlank()) return
-                        lastVoicePartial = partial
-                        if (voiceMode == VoiceMode.EDIT_COMMAND) {
-                            showStatus("Voice edit: " + partial.take(80))
-                        } else {
-                            currentInputConnection?.setComposingText(partial, 1)
-                        }
-                    }
-                    override fun onEvent(eventType: Int, params: Bundle?) = Unit
-                })
-            }
-
-        val localeTag = when (KeyboardPrefs.inputBadge(this)) {
-            "DE" -> "de-DE"
-            "HIN" -> "en-IN"
-            else -> "en-US"
-        }
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, localeTag)
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
-            if (KeyboardPrefs.preferOnDeviceDictation(this@AnaKeyboardService)) {
-                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-            }
-        }
-        voiceResultHandled = false
-        voiceFinalizing = false
-        voiceStopRequested = false
-        lastVoicePartial = ""
-        voiceListening = true
+        val connection = currentInputConnection ?: return
+        connection.finishComposingText()
+        composingBuffer.clear(); localCompositionActive = false
+        voiceController?.cancel()
+        voiceEpoch++
+        val token = voiceEpoch
+        val target = VoiceEditorTarget(connection, voiceEditorEpoch)
+        voiceTarget = target
+        voiceListening = true; voiceFinalizing = false
         setVoiceListeningUi(true)
-        try {
-            speechRecognizer?.startListening(intent)
-            showStatus(if (voiceRecognizerOnDevice) "Listening on device…" else "Listening…")
-        } catch (_: Exception) {
-            voiceListening = false
-            voiceFinalizing = false
-            voiceSessionId += 1
-            recycleSpeechRecognizer()
-            setVoiceListeningUi(false)
-            showStatus("Speech service did not start — Ana reset it; tap the mic again")
-        }
+        val controller = VoiceRecognitionController(this, object : VoiceRecognitionController.Events {
+            private fun valid() = token == voiceEpoch && target.unchanged(currentInputConnection, voiceEditorEpoch) &&
+                !isSensitiveField() && !KeyboardPrefs.incognitoEnabled(this@AnaKeyboardService)
+            override fun status(message: String) {
+                if (token != voiceEpoch) return
+                if (message.startsWith("Finishing")) { voiceListening = false; voiceFinalizing = true }
+                showStatus(message)
+            }
+            override fun partial(text: String) {
+                if (!valid()) { stopVoiceTyping(false); return }
+                // Preview outside the receiving editor: cancellation cannot erase selected text.
+                showStatus("Heard • ${VoiceLanguage.label(KeyboardPrefs.spokenLanguage(this@AnaKeyboardService))}: ${text.take(180)}")
+            }
+            override fun result(text: String, incomplete: Boolean) {
+                if (!valid()) { stopVoiceTyping(false); showStatus("Text field changed — dictation was not inserted"); return }
+                voiceListening = false; voiceFinalizing = false; setVoiceListeningUi(false)
+                if (voiceMode == VoiceMode.EDIT_COMMAND) {
+                    if (incomplete) { voiceEditSource = null; voiceMode = VoiceMode.DICTATE; showStatus("Edit instruction was incomplete — please retry") }
+                    else finishVoiceEditCommand(text)
+                } else finishDictation(text, incomplete)
+            }
+            override fun failed(message: String) {
+                if (token != voiceEpoch) return
+                voiceListening = false; voiceFinalizing = false; setVoiceListeningUi(false)
+                voiceEditSource = null; voiceMode = VoiceMode.DICTATE
+                showStatus(message)
+            }
+        })
+        voiceController = controller
+        controller.start(VoiceRecognitionController.Options(
+            KeyboardPrefs.spokenLanguage(this), KeyboardPrefs.strictOfflineVoice(this), KeyboardPrefs.preferOnDeviceDictation(this)))
     }
 
     private fun cloudGlossary(): List<String> =
@@ -2348,62 +2255,49 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
             KeyboardPrefs.sharedGlossaryTerms(this, cachedInputBadge)
         ).map { it.trim() }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }.take(80)
 
-    private fun commitDictationText(text: String, message: String) {
-        val connection = currentInputConnection ?: return
-        try {
-            connection.setComposingText("", 1)
-            connection.finishComposingText()
-        } catch (_: Exception) {}
-        if (text.isNotBlank()) connection.commitText(text.trim() + " ", 1)
-        clearSuggestions()
-        refreshShiftFromEditor()
-        showStatus(if (text.isBlank()) "Nothing heard" else message)
+    private fun commitDictationText(target: VoiceEditorTarget, token: Long, text: String, message: String) {
+        voiceFinalizing = false
+        setVoiceListeningUi(false)
+        if (token != voiceEpoch || !target.unchanged(currentInputConnection, voiceEditorEpoch) ||
+            isSensitiveField() || KeyboardPrefs.incognitoEnabled(this)) {
+            showStatus("Text field changed — dictation was not inserted"); return
+        }
+        val inserted = text.isNotBlank() && target.insert(text.trim() + " ")
+        clearSuggestions(); refreshShiftFromEditor()
+        showStatus(if (inserted) message else "This editor did not accept dictation")
     }
 
-    private fun finishDictation(raw: String) {
-        if (raw.isBlank()) {
-            currentInputConnection?.finishComposingText()
-            showStatus("Nothing heard")
-            return
-        }
+    private fun finishDictation(raw: String, incomplete: Boolean = false) {
+        val target = voiceTarget ?: return
+        val token = voiceEpoch
         val cleanMode = KeyboardPrefs.dictationMode(this) == "clean"
         val baseUrl = KeyboardPrefs.baseUrl(this)
-        val canUseCloud = cleanMode && baseUrl.isNotBlank() && isAppAiAllowed() &&
-            !KeyboardPrefs.incognitoEnabled(this) && !isSensitiveField()
-
+        val canUseCloud = cleanMode && !incomplete && !KeyboardPrefs.strictOfflineVoice(this) &&
+            baseUrl.isNotBlank() && isAppAiAllowed() && !KeyboardPrefs.incognitoEnabled(this) && !isSensitiveField()
         if (!canUseCloud) {
-            commitDictationText(raw, if (cleanMode) "Exact dictation inserted" else "Dictation inserted")
+            commitDictationText(target, token, raw, if (incomplete) "Partial transcript inserted — final result unavailable" else "Dictation inserted")
             return
         }
-
-        val connection = currentInputConnection ?: return
-        try {
-            connection.setComposingText("", 1)
-            connection.finishComposingText()
-        } catch (_: Exception) {}
+        voiceFinalizing = true
         val shield = KeyboardPrefs.privacyShieldEnabled(this)
-        showStatus(if (shield) "CLOUD AI • cleaning dictation • Privacy Shield active" else "CLOUD AI • cleaning dictation")
+        val language = VoiceLanguage.label(KeyboardPrefs.spokenLanguage(this))
+        val glossary = cloudGlossary()
+        showStatus("CLOUD AI • cleaning dictation${if (shield) " • Privacy Shield active" else ""}")
         runCloudWork {
+            if (token != voiceEpoch || KeyboardPrefs.strictOfflineVoice(this) || KeyboardPrivacySession.protectedInput ||
+                KeyboardPrefs.incognitoEnabled(this)) {
+                mainHandler.post { if (token == voiceEpoch) commitDictationText(target, token, raw, "Exact dictation inserted") }
+                return@runCloudWork
+            }
             try {
-                val result = AnaApi.cleanDictation(
-                    baseUrl,
-                    raw,
-                    KeyboardPrefs.inputLanguage(this),
-                    shield,
-                    cloudGlossary()
-                )
+                val result = AnaApi.cleanDictation(baseUrl, raw, language, shield, glossary)
                 mainHandler.post {
-                    if (currentInputConnection !== connection) {
-                        showStatus("Text field changed — dictation result was not inserted")
-                        return@post
-                    }
-                    connection.commitText(result.text.trim() + " ", 1)
-                    clearSuggestions()
-                    refreshShiftFromEditor()
-                    showStatus(if (result.shieldedCount > 0) "Clean dictation inserted • Privacy Shield protected ${result.shieldedCount}" else "Clean dictation inserted")
+                    if (token == voiceEpoch) commitDictationText(target, token, result.text, "Clean dictation inserted")
                 }
             } catch (_: Exception) {
-                mainHandler.post { commitDictationText(raw, "Clean-up unavailable — exact dictation inserted") }
+                mainHandler.post {
+                    if (token == voiceEpoch) commitDictationText(target, token, raw, "Clean-up unavailable — exact dictation inserted")
+                }
             }
         }
     }
@@ -2455,83 +2349,16 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     }
 
     private fun finishVoiceTyping() {
-        if (!voiceListening || voiceResultHandled) return
-        voiceListening = false
-        voiceFinalizing = true
-        voiceStopRequested = true
-        showStatus("Finishing dictation…")
-        mainHandler.removeCallbacks(voiceFinalizeTimeout)
-        mainHandler.postDelayed(voiceFinalizeTimeout, 2800)
-        try {
-            speechRecognizer?.stopListening()
-        } catch (_: Exception) {
-            completeVoiceRecognition("", fromTimeout = true)
-        }
-    }
-
-    private fun completeVoiceRecognition(text: String, fromTimeout: Boolean = false) {
-        if (voiceResultHandled) return
-        voiceResultHandled = true
-        voiceListening = false
-        voiceFinalizing = false
-        voiceStopRequested = false
-        mainHandler.removeCallbacks(voiceFinalizeTimeout)
-        setVoiceListeningUi(false)
-
-        val resolved = VoiceDictationPolicy.bestText(text, lastVoicePartial)
-        lastVoicePartial = ""
-        if (resolved.isBlank()) {
-            try {
-                currentInputConnection?.setComposingText("", 1)
-                currentInputConnection?.finishComposingText()
-            } catch (_: Exception) {}
-            showStatus(if (fromTimeout) "Nothing heard — tap the mic and try again" else "Nothing heard")
-            if (voiceMode == VoiceMode.EDIT_COMMAND) {
-                voiceEditSource = null
-                voiceMode = VoiceMode.DICTATE
-            }
-            return
-        }
-
-        if (voiceMode == VoiceMode.EDIT_COMMAND) finishVoiceEditCommand(resolved)
-        else finishDictation(resolved)
-    }
-
-    private fun voiceErrorMessage(error: Int): String = when (error) {
-        SpeechRecognizer.ERROR_NO_MATCH -> "Nothing understood — if this repeats, check Android Mic access"
-        SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "No speech detected"
-        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
-            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
-                "Ana permission is allowed — check Android Mic access in Quick Settings"
-            else "Microphone permission is required"
-        SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Speech service was busy — Ana reset it; tap the mic again"
-        SpeechRecognizer.ERROR_CLIENT, SpeechRecognizer.ERROR_SERVER -> "Speech service reset — tap the mic again"
-        SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Speech recognition network error"
-        else -> if (voiceRecognizerOnDevice && onDeviceVoiceFailedThisSession) {
-            "On-device speech failed — Ana will use Android speech recognition next time"
-        } else {
-            "Voice recognition failed — tap the mic and try again"
-        }
+        if (!voiceListening) return
+        voiceController?.stop()
     }
 
     private fun stopVoiceTyping(showMessage: Boolean) {
-        if (!voiceListening && !voiceFinalizing) return
-        mainHandler.removeCallbacks(voiceFinalizeTimeout)
-        voiceResultHandled = true
-        voiceListening = false
-        voiceFinalizing = false
-        voiceStopRequested = false
-        lastVoicePartial = ""
-        voiceSessionId += 1
-        recycleSpeechRecognizer()
-        try {
-            currentInputConnection?.setComposingText("", 1)
-            currentInputConnection?.finishComposingText()
-        } catch (_: Exception) {}
-        if (voiceMode == VoiceMode.EDIT_COMMAND) {
-            voiceEditSource = null
-            voiceMode = VoiceMode.DICTATE
-        }
+        voiceEpoch++
+        voiceController?.cancel(); voiceController = null
+        voiceTarget = null
+        voiceListening = false; voiceFinalizing = false
+        voiceEditSource = null; voiceMode = VoiceMode.DICTATE
         setVoiceListeningUi(false)
         if (showMessage) showStatus("Voice typing cancelled")
     }
@@ -2865,8 +2692,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         inlineAutofill?.newSession()
         cancelPendingGlide()
         stopVoiceTyping(false)
-        voiceSessionId += 1
-        recycleSpeechRecognizer()
+        if (::keyboardBackdrop.isInitialized) keyboardBackdrop.dispose()
         SecurePreferences.removeStateListener(privateStorageChanged)
         CloudActivity.removeListener(cloudActivityChanged)
         KeyboardPrivacySession.protectedInput = false

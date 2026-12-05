@@ -32,6 +32,9 @@ class MainActivity : Activity() {
     private val accent = Color.rgb(230, 181, 65)
     private var currentScreen = "home"
     private var previewExpanded = true
+    private val backgroundImporter = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private var importingBackground = false
+    private var modelRecognizer: android.speech.SpeechRecognizer? = null
     private var activePreview: SettingsKeyboardPreviewView? = null
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
@@ -370,29 +373,34 @@ class MainActivity : Activity() {
         }
 
         root.addView(section("Background"))
-        root.addView(summary("Optional. Pick one of Ana's built-in backgrounds, use a photo from your gallery, or leave it as None."))
+        root.addView(summary("Pick a built-in background, photo, animated GIF or short MP4 video, or leave it as None."))
         KeyboardBackgrounds.presets.forEach { preset ->
             root.addView(backgroundPresetCard(preset))
         }
 
-        root.addView(section("Your photo"))
+        root.addView(section("Your photo, GIF or video"))
         val current = KeyboardPrefs.backgroundUri(this)
-        root.addView(actionCard(if (current.isBlank()) "Choose photo from gallery" else "Change gallery photo") {
+        root.addView(actionCard(if (current.isBlank()) "Choose photo, GIF or video" else "Change photo, GIF or video") {
+            if (importingBackground) return@actionCard
             val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
-                type = "image/*"
+                type = "*/*"
+                putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/*", "video/mp4"))
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
             }
             startActivityForResult(intent, REQUEST_BACKGROUND)
         })
         if (current.isNotBlank()) {
             root.addView(backgroundTintCard())
-            root.addView(actionCard("Remove gallery photo") {
-                KeyboardPrefs.setBackgroundUri(this, "")
+            root.addView(switchRow("Animate background", "Muted loop while the keyboard is visible. Pauses for dictation, battery saver and reduced animations.", KeyboardPrefs.animateBackground(this)) {
+                KeyboardPrefs.setAnimateBackground(this, it)
+            })
+            root.addView(actionCard("Remove gallery background") {
+                KeyboardMediaStore.clear(this)
                 renderTheme()
             })
         }
-        root.addView(infoCard("Photo privacy", "Gallery backgrounds stay on this device. Ana does not upload them."))
+        root.addView(infoCard("Background privacy", "Chosen files are copied privately on this device and never uploaded. GIFs and MP4s play directly, without conversion. Maximum 32 MB; videos up to 30 seconds and 1080p. An unsupported decoder uses a still preview or the normal theme. Moving backgrounds use more battery; keep animation off for a still background."))
 
         root.addView(section("Key press animation"))
         root.addView(summary("Optional. This changes only the visual press effect and never delays character input."))
@@ -494,7 +502,26 @@ class MainActivity : Activity() {
         root.addView(switchRow("Voice typing", "Show the microphone button in the Ana toolbar", KeyboardPrefs.voiceTypingEnabled(this)) {
             KeyboardPrefs.setVoiceTypingEnabled(this, it)
         })
-        root.addView(choiceRow("Clean dictation", "Live preview while speaking, then remove filler/false starts and resolve spoken self-corrections. Uses Ana AI after you finish speaking.", KeyboardPrefs.dictationMode(this) == "clean") {
+        root.addView(section("Spoken language"))
+        root.addView(summary("Independent of keyboard layout and translation. Long-press the keyboard microphone to change this quickly. Hindi uses the recognizer's Hindi script; English (India) is English speech, not a Hinglish model."))
+        VoiceLanguage.choices.forEach { (tag, label) ->
+            root.addView(choiceRow(label, tag, KeyboardPrefs.spokenLanguage(this) == tag) {
+                KeyboardPrefs.setSpokenLanguage(this, tag)
+                renderRichInput()
+            })
+        }
+        root.addView(switchRow("Strict offline voice", "Only Android's on-device recognizer. Never switch to a network recognizer, Cloud AI cleanup or voice edit. Requires a supported device and installed speech language model.", KeyboardPrefs.strictOfflineVoice(this)) {
+            KeyboardPrefs.setStrictOfflineVoice(this, it)
+            renderRichInput()
+        })
+        root.addView(actionCard("Check offline speech model") { checkVoiceModel(false) })
+        root.addView(actionCard("Download selected offline speech model") { checkVoiceModel(true) })
+        root.addView(actionCard("Android speech service settings") {
+            try { startActivity(Intent("android.settings.VOICE_INPUT_SETTINGS")) }
+            catch (_: Exception) { Toast.makeText(this, "Open Android Settings → Voice input", Toast.LENGTH_LONG).show() }
+        })
+        root.addView(infoCard("Recognition engine", "Uses your selected Android speech service, not Whisper. Standard recognition may send audio to that provider. Accuracy depends on its model, microphone and spoken language. No audio is stored by Ana. Partial results are clearly labelled if a final result never arrives."))
+        root.addView(choiceRow("Clean dictation", "Optional Cloud AI cleanup after recognition. Disabled by strict offline voice; incomplete results are kept exactly. Live preview appears above the keys.", KeyboardPrefs.dictationMode(this) == "clean") {
             KeyboardPrefs.setDictationMode(this, "clean")
             renderRichInput()
         })
@@ -502,7 +529,7 @@ class MainActivity : Activity() {
             KeyboardPrefs.setDictationMode(this, "exact")
             renderRichInput()
         })
-        root.addView(switchRow("Prefer on-device recognition", "Optional. Uses Android's on-device recognizer when its language model is available. Leave off for the most compatible voice typing.", KeyboardPrefs.preferOnDeviceDictation(this)) {
+        root.addView(switchRow("Prefer on-device recognition", "Request the on-device recognizer and check the selected language. Turn off to use your standard Android recognition service, which may use the network. Strict offline voice always takes priority.", KeyboardPrefs.preferOnDeviceDictation(this)) {
             KeyboardPrefs.setPreferOnDeviceDictation(this, it)
         })
         root.addView(infoCard("Voice edit", "Select text in any app, tap Voice edit in Ana's toolbar, then say instructions such as “make this shorter”, “translate to German” or “make it formal”."))
@@ -806,14 +833,67 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQUEST_BACKGROUND && resultCode == RESULT_OK) {
             val uri = data?.data ?: return
-            try {
-                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            } catch (_: SecurityException) {
+            if (importingBackground) return
+            importingBackground = true
+            Toast.makeText(this, "Checking and saving background…", Toast.LENGTH_SHORT).show()
+            backgroundImporter.execute {
+                var failure: String? = null
+                try { KeyboardMediaStore.select(this, KeyboardMediaStore.import(this, uri)) }
+                catch (error: Exception) { failure = error.message ?: "This background could not be opened." }
+                runOnUiThread {
+                    importingBackground = false
+                    if (!isDestroyed) {
+                        Toast.makeText(this, failure ?: "Background saved on this device", Toast.LENGTH_LONG).show()
+                        renderTheme()
+                    }
+                }
             }
-            KeyboardPrefs.setBackgroundPreset(this, "none")
-            KeyboardPrefs.setBackgroundUri(this, uri.toString())
-            renderTheme()
         }
+    }
+
+    private fun checkVoiceModel(download: Boolean) {
+        val language = KeyboardPrefs.spokenLanguage(this)
+        if (android.os.Build.VERSION.SDK_INT < 31 || !android.speech.SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
+            Toast.makeText(this, "This device has no Android on-device speech recognizer. No online fallback was used.", Toast.LENGTH_LONG).show(); return
+        }
+        if (android.os.Build.VERSION.SDK_INT < 33) {
+            Toast.makeText(this, "This Android version cannot verify or download speech languages in-app. Manage offline speech in Android settings.", Toast.LENGTH_LONG).show(); return
+        }
+        try {
+            modelRecognizer?.destroy()
+            val recognizer = android.speech.SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
+            modelRecognizer = recognizer
+            val request = VoiceRecognitionController.request(language, true)
+            recognizer.checkRecognitionSupport(request, mainExecutor, object : android.speech.RecognitionSupportCallback {
+                override fun onSupportResult(support: android.speech.RecognitionSupport) {
+                    if (isDestroyed || modelRecognizer !== recognizer) return
+                    val installed = VoiceLanguage.installed(language, support.installedOnDeviceLanguages)
+                    val available = VoiceLanguage.installed(language, support.supportedOnDeviceLanguages)
+                    val pending = VoiceLanguage.installed(language, support.pendingOnDeviceLanguages)
+                    val message = when {
+                        installed -> "${VoiceLanguage.label(language)} offline model is installed."
+                        pending -> "${VoiceLanguage.label(language)} model download is pending; check again after it completes."
+                        !available -> "${VoiceLanguage.label(language)} is not available from this device's offline speech service."
+                        download -> {
+                            // Explicit user action only; the OS speech provider validates and installs its own licensed model.
+                            recognizer.triggerModelDownload(request)
+                            "Requested model download from Android's speech provider. Check again to verify installation."
+                        }
+                        else -> "${VoiceLanguage.label(language)} model is available to download; it is not installed yet."
+                    }
+                    Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
+                }
+                override fun onError(error: Int) {
+                    if (!isDestroyed && modelRecognizer === recognizer) Toast.makeText(this@MainActivity, "Speech provider could not check this model (error $error). No download or network fallback was started.", Toast.LENGTH_LONG).show()
+                }
+            })
+        } catch (_: Exception) { Toast.makeText(this, "Offline speech service could not be opened.", Toast.LENGTH_LONG).show() }
+    }
+
+    override fun onDestroy() {
+        modelRecognizer?.destroy(); modelRecognizer = null
+        backgroundImporter.shutdown()
+        super.onDestroy()
     }
 
     private fun intSliderCard(
@@ -950,7 +1030,7 @@ class MainActivity : Activity() {
             KeyboardPrefs.backgroundPreset(this) == preset.id
         val wrap = cardContainer().apply {
             setOnClickListener {
-                KeyboardPrefs.setBackgroundUri(this@MainActivity, "")
+                KeyboardMediaStore.clear(this@MainActivity)
                 KeyboardPrefs.setBackgroundPreset(this@MainActivity, preset.id)
                 activePreview?.refreshFromSettings()
                 renderTheme()
@@ -1086,7 +1166,7 @@ class MainActivity : Activity() {
             else -> "Default dark"
         }
         val background = when {
-            KeyboardPrefs.backgroundUri(this).isNotBlank() -> "gallery photo"
+            KeyboardPrefs.backgroundUri(this).isNotBlank() -> "gallery ${KeyboardMediaStore.kind(KeyboardPrefs.backgroundUri(this))}"
             KeyboardPrefs.backgroundPreset(this) != "none" -> KeyboardBackgrounds.nameFor(KeyboardPrefs.backgroundPreset(this))
             else -> "no background"
         }
