@@ -21,6 +21,8 @@ if(ANDROID_ABI STREQUAL "arm64-v8a" OR ANDROID_ABI STREQUAL "x86_64")
     set(GGML_BACKEND_DL OFF CACHE BOOL "" FORCE)
     set(GGML_CPU_KLEIDIAI OFF CACHE BOOL "" FORCE)
     FetchContent_Declare(llama URL https://github.com/ggml-org/llama.cpp/archive/7f6ead10de4fdc3ddd5028db4de6d1dd3d8694b2.tar.gz)
+    # Exercise optimized inference in instrumentation while retaining debug symbols.
+    add_compile_options($<$<CONFIG:Debug>:-O2>)
     FetchContent_MakeAvailable(llama)
     target_compile_definitions(ana_writer PRIVATE ANA_LLAMA=1)
     target_link_libraries(ana_writer PRIVATE llama)

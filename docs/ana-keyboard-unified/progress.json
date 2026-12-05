@@ -5,12 +5,7 @@
   "base_commit": "4956bd51a7c13fd3bc48f322eedbb03d1f80a90f",
   "delivery_policy": "One final combined APK only after all six stages pass; no intermediate APK delivery",
   "next_stage": 5,
-  "lease": {
-    "owner": "finish-unified-2026-12-05T17:22:27.599Z",
-    "started_at": "2026-12-05T17:22:27.599Z",
-    "heartbeat_at": "2026-12-05T18:22:25.416183+00:00",
-    "note": "0.5B model fails real semantic/language quality checks; trial pinned 1.5B Q4 model with explicit larger download/RAM/storage disclosure and full CI. No failed assertion removed; no stage completion or APK."
-  },
+  "lease": null,
   "automation_id": "Automation_a8ceadf460c08191900197ae35a6b035",
   "stages": [
     {
@@ -467,10 +462,22 @@
           "failures": 5,
           "errors": 0,
           "skipped": 0,
-          "detail": "All 65 units and 58/63 Android tests passed. Actual in-app 522186592-byte download/hash/atomic install passed (27383 ms), cancellation retained existing file, isolated/no-INTERNET runtime and Cloud-AI-off IME Accept passed, all previous regression checks passed. Real 0.5B quality failures: EN/DE Casual lost meaning, EN\u2192DE returned English, DE Formal changed send to call. EN Formal output May I request that you send the report? is valid and exposed an overly narrow politeness assertion; include may while strengthening request-meaning checks. No quality failures are waived. Trial larger pinned 1.5B model and rerun full checks."
+          "detail": "All 65 units and 58/63 Android tests passed. Actual in-app 522186592-byte download/hash/atomic install passed (27383 ms), cancellation retained existing file, isolated/no-INTERNET runtime and Cloud-AI-off IME Accept passed, all previous regression checks passed. Real 0.5B quality failures: EN/DE Casual lost meaning, EN→DE returned English, DE Formal changed send to call. EN Formal output May I request that you send the report? is valid and exposed an overly narrow politeness assertion; include may while strengthening request-meaning checks. No quality failures are waived. Trial larger pinned 1.5B model and rerun full checks."
+        },
+        {
+          "type": "GitHub Actions",
+          "run_id": 47553326265,
+          "job_id": 145777725028,
+          "commit": "2f79e80a2437a53464410194b19d8e5d78e22ea5",
+          "conclusion": "failure",
+          "unit_tests": 65,
+          "android_instrumentation_tests": 63,
+          "failures": 4,
+          "skipped": 0,
+          "detail": "EN→DE returned mixed language. DE Casual and Concise reached the native deadline. DE Formal failed quality. Optimize native debug inference and clarify translation prompt. All assertions retained."
         }
       ],
-      "blocking_reason": "0.5B model failed actual rewrite/translation quality. Larger pinned 1.5B Q4 candidate/native/in-app download checks pending. Physical-phone offline speech/model downloads/acoustic accuracy remain unavailable; stages 5\u20136 and final APK are incomplete.",
+      "blocking_reason": "Revised translation prompt and optimized native debug inference await CI. Real offline speech and phone acoustic quality still require a supported physical phone.",
       "notes": [
         "User-priority voice changes implemented and validated on 11712dd0: independent EN-IN/EN-GB/EN-US/DE-DE/HI-IN selection, 12-second final-result deadline, per-request lifecycle, strict offline engine gate/installed-language checks, explicit OS speech-model download requests, non-destructive live preview, stale-editor protection and guarded raw-transcript fallback.",
         "Recognition remains Android's selected speech service, not Whisper. All 62 unit and 48 emulator tests pass with no skips. Native IME tests use a debug-only scripted speech service; acoustic recognition quality is NOT measured. No actual on-device model download/inference pass is claimed.",
@@ -479,7 +486,7 @@
         "Local grammar/Formal/Casual/Concise rewrite and translation runtime/model integration remain pending. Research confirms AICore foreground/device/language constraints; a keyboard overlay is not proof of eligibility.",
         "Continue remaining stage-5 work while retaining this validated voice implementation. Do not advance to stage 6, deliver an APK or silently omit unavailable runtime/hardware checks.",
         "Local writing implementation added: isolated no-INTERNET CPU llama.cpp service, explicit pinned/verified Qwen 0.5B Q5 download, EN/DE grammar/Formal/Casual/Concise/translation, review-only replacement and cancellation. Actual native/model/IME tests added; execution pending. Not marked complete.",
-        "Actual API-35 isolated CPU inference executed on a6f0a06 with INTERNET denied: English/German grammar and both translation directions plus real IME Accept passed, but Formal refused a harmless request. EN\u2192DE output also added Betreff; tighten translation to reject that prefix. Public fixture native latency was 36.7\u201348.8 seconds, peak RSS 692632\u2013693840 KB. These emulator results are not ARM phone performance or general model quality. Separate EN/DE tone tests so each executes independently; remaining quality and in-app download checks are pending."
+        "Actual API-35 isolated CPU inference executed on a6f0a06 with INTERNET denied: English/German grammar and both translation directions plus real IME Accept passed, but Formal refused a harmless request. EN→DE output also added Betreff; tighten translation to reject that prefix. Public fixture native latency was 36.7–48.8 seconds, peak RSS 692632–693840 KB. These emulator results are not ARM phone performance or general model quality. Separate EN/DE tone tests so each executes independently; remaining quality and in-app download checks are pending."
       ],
       "partial_implementation_commits": [
         "0abfb18e6001f1c19c00978b06d40786d5591ba2",
