@@ -40,7 +40,6 @@ object KeyboardPrefs {
     private const val KEY_SMART_CORRECTION_MODE = "smart_correction_mode"
     private const val KEY_CLIPBOARD_HISTORY = "clipboard_history"
     private const val KEY_INCOGNITO = "incognito_mode"
-    private const val CLIPBOARD_TTL_MS = 60L * 60L * 1000L
     private const val KEY_GLIDE_TYPING = "glide_typing"
     private const val KEY_GLIDE_TRAIL = "glide_trail"
     private const val KEY_VOICE_TYPING = "voice_typing"
@@ -887,77 +886,82 @@ object KeyboardPrefs {
 
     private fun saveClipboardItems(context: Context, items: List<ClipboardItem>) {
         val array = JSONArray()
-        items.take(20).forEach { item ->
-            array.put(JSONObject().apply {
-                put("text", item.text)
-                put("pinned", item.pinned)
-                put("createdAt", item.createdAt)
-            })
+        items.take(ClipboardPolicy.MAX_ITEMS).forEach { item ->
+            array.put(JSONObject().put("text", ClipboardPolicy.boundedText(item.text))
+                .put("pinned", item.pinned).put("createdAt", item.createdAt))
         }
-        clipboardPrefs(context).edit().putString(KEY_CLIPBOARD_HISTORY, array.toString()).apply()
+        val encoded = array.toString()
+        val store = clipboardPrefs(context)
+        if (store.getString(KEY_CLIPBOARD_HISTORY, "[]") != encoded) store.edit().putString(KEY_CLIPBOARD_HISTORY, encoded).apply()
     }
 
     fun clipboardItems(context: Context): List<ClipboardItem> {
-        val raw = clipboardPrefs(context).getString(KEY_CLIPBOARD_HISTORY, "[]") ?: "[]"
+        val store = clipboardPrefs(context)
+        val raw = store.getString(KEY_CLIPBOARD_HISTORY, "[]") ?: "[]"
         val now = System.currentTimeMillis()
         val items = try {
             val array = JSONArray(raw)
             buildList {
                 for (i in 0 until array.length()) {
-                    val item = array.opt(i)
-                    when (item) {
-                        is JSONObject -> {
-                            val text = item.optString("text").trim()
-                            val pinned = item.optBoolean("pinned", false)
-                            val createdAt = item.optLong("createdAt", now).takeIf { it > 0 } ?: now
-                            if (text.isNotBlank() && (pinned || now - createdAt <= CLIPBOARD_TTL_MS)) {
-                                add(ClipboardItem(text, pinned, createdAt))
-                            }
-                        }
-                        is String -> {
-                            val text = item.trim()
-                            if (text.isNotBlank()) add(ClipboardItem(text, false, now))
-                        }
-                    }
+                    val value = array.opt(i)
+                    val text = ClipboardPolicy.boundedText(if (value is JSONObject) value.optString("text") else value as? String ?: "")
+                    val pinned = (value as? JSONObject)?.optBoolean("pinned", false) ?: false
+                    val createdAt = (value as? JSONObject)?.optLong("createdAt", now) ?: now
+                    // Legacy OTP messages (including pinned ones) must not survive the upgrade.
+                    if (text.isNotBlank() && ClipboardPolicy.otpCode(text) == null &&
+                        (pinned || !ClipboardPolicy.expired(createdAt, ClipboardPolicy.HISTORY_TTL_MS, now))) add(ClipboardItem(text, pinned, createdAt))
                 }
             }
-        } catch (_: Exception) {
-            emptyList()
-        }
-        val sorted = items.distinctBy { it.text }.sortedWith(compareByDescending<ClipboardItem> { it.pinned }.thenByDescending { it.createdAt }).take(20)
+        } catch (_: Exception) { emptyList() }
+        val sorted = items.distinctBy { it.text }.sortedWith(compareByDescending<ClipboardItem> { it.pinned }.thenByDescending { it.createdAt }).take(ClipboardPolicy.MAX_ITEMS)
         saveClipboardItems(context, sorted)
         return sorted
     }
 
     fun clipboardHistory(context: Context): List<String> = clipboardItems(context).map { it.text }
 
-    fun rememberClipboard(context: Context, text: String) {
-        if (incognitoEnabled(context)) return
-        val clean = text.trim().take(800)
-        if (clean.isBlank()) return
+    fun rememberClipboard(context: Context, text: String, copiedAt: Long = System.currentTimeMillis()) {
+        if (incognitoEnabled(context) || KeyboardPrivacySession.protectedInput) return
+        val clean = ClipboardPolicy.boundedText(text)
+        if (clean.isBlank() || ClipboardPolicy.otpCode(clean) != null || isOtpClipboardTimestamp(context, copiedAt) ||
+            ClipboardPolicy.expired(copiedAt, ClipboardPolicy.HISTORY_TTL_MS, System.currentTimeMillis())) return
         val existing = clipboardItems(context)
         val previous = existing.firstOrNull { it.text == clean }
-        val item = ClipboardItem(clean, previous?.pinned == true, System.currentTimeMillis())
-        saveClipboardItems(context, listOf(item) + existing.filterNot { it.text == clean })
+        val item = ClipboardItem(clean, previous?.pinned == true, copiedAt)
+        saveClipboardItems(context, (listOf(item) + existing.filterNot { it.text == clean })
+            .sortedWith(compareByDescending<ClipboardItem> { it.pinned }.thenByDescending { it.createdAt }))
     }
 
     fun toggleClipboardPin(context: Context, text: String) {
-        val clean = text.trim()
-        if (clean.isBlank()) return
-        val items = clipboardItems(context).map { item ->
-            if (item.text == clean) item.copy(pinned = !item.pinned) else item
-        }
-        saveClipboardItems(context, items)
+        if (incognitoEnabled(context) || KeyboardPrivacySession.protectedInput) return
+        saveClipboardItems(context, clipboardItems(context).map { if (it.text == text) it.copy(pinned = !it.pinned) else it })
     }
 
-    fun deleteClipboardItem(context: Context, text: String) {
-        val clean = text.trim()
-        if (clean.isBlank()) return
-        saveClipboardItems(context, clipboardItems(context).filterNot { it.text == clean })
-    }
-
-    /** Clear transient clips while preserving anything the user explicitly pinned. */
+    fun deleteClipboardItem(context: Context, text: String) = saveClipboardItems(context, clipboardItems(context).filterNot { it.text == text })
+    /** Clear transient clips; pinned values have their own explicit delete action. */
     fun clearClipboardHistory(context: Context) = saveClipboardItems(context, clipboardItems(context).filter { it.pinned })
+
+    fun isOtpClipboardTimestamp(context: Context, copiedAt: Long): Boolean =
+        copiedAt.toString() in clipboardPrefs(context).getStringSet("otp_copy_times", mutableSetOf()).orEmpty()
+
+    fun markOtpClipboard(context: Context, copiedAt: Long, text: String) {
+        deleteClipboardItem(context, text)
+        val store = clipboardPrefs(context)
+        val times = store.getStringSet("otp_copy_times", mutableSetOf()).orEmpty()
+        val updated = (times + copiedAt.toString()).sortedDescending().take(20).toMutableSet()
+        if (times != updated) store.edit().putStringSet("otp_copy_times", updated).apply()
+    }
+
+    fun recentEmoji(context: Context): List<String> = try {
+        val array = JSONArray(learningPrefs(context).getString("emoji_recents", "[]"))
+        (0 until array.length()).map { array.getString(it) }.filter { EmojiCatalog.known(it) }.distinct().take(32)
+    } catch (_: Exception) { emptyList() }
+
+    fun rememberEmoji(context: Context, emoji: String) {
+        if (incognitoEnabled(context) || KeyboardPrivacySession.protectedInput || !EmojiCatalog.known(emoji)) return
+        val recent = (listOf(emoji) + recentEmoji(context)).distinct().take(32)
+        learningPrefs(context).edit().putString("emoji_recents", JSONArray(recent).toString()).apply()
+    }
 
     fun setPendingGifUri(context: Context, uri: String) = prefs(context).edit().putString(KEY_PENDING_GIF_URI, uri).apply()
     fun consumePendingGifUri(context: Context): String {

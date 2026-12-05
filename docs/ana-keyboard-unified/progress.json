@@ -8,7 +8,8 @@
   "lease": {
     "owner": "stage-4-clipboard-emoji-editing-2026-12-05T14:14:58.097Z",
     "started_at": "2026-12-05T14:14:58.097Z",
-    "note": "Authorized stage 4 and larger per-entry clipboard text capacity; wait for clearance."
+    "note": "Authorized stage 4 and larger per-entry clipboard text capacity; wait for clearance.",
+    "heartbeat_at": "2026-12-05T14:29:18.841Z"
   },
   "automation_id": "Automation_a8ceadf460c08191900197ae35a6b035",
   "stages": [
@@ -164,10 +165,25 @@
         "Context-aware OTP quick paste and 60-second expiry with actual removal, scheduled/live and restart cleanup; do not treat postcodes as OTP by length alone",
         "Emoji search, recents, categories, skin-tone long press and in-drawer Backspace",
         "Verify GIF search/trending and supported rich-content insertion with explicit network behaviour",
-        "Four-way editing pad, selection, select-all, Cut/Copy/Paste and Undo/Redo; receiving-app limits tested"
+        "Four-way editing pad, selection, select-all, Cut/Copy/Paste and Undo/Redo; receiving-app limits tested",
+        "Clipboard text capacity increased from 800 to 20,000 Unicode characters per entry; long text and line breaks survive storage and paste, with explicit limit disclosure"
       ],
-      "validation": [],
-      "blocking_reason": null
+      "validation": [
+        {
+          "type": "local static checks",
+          "conclusion": "success",
+          "checks": [
+            "Android XML parsed",
+            "Workflow YAML parsed",
+            "git diff --check"
+          ]
+        }
+      ],
+      "blocking_reason": null,
+      "notes": [
+        "Stage 4 implementation and tests added; compilation, all regressions, live GIF provider calls and emulator validation pending. No APK delivered.",
+        "OTP quick paste is a narrow exception to the protected-field suggestion gate; passwords, no-learning fields, private apps and Incognito still deny all clipboard reads. OTP content is volatile only; only content-free copy timestamps are retained to prevent re-capture."
+      ]
     },
     {
       "number": 5,

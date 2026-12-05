@@ -25,7 +25,6 @@ import java.util.UUID
 import java.util.concurrent.Executors
 
 class GifPickerActivity : Activity() {
-    private data class GifItem(val previewUrl: String, val shareUrl: String, val title: String)
 
     private val io = Executors.newFixedThreadPool(4)
     private lateinit var results: LinearLayout
@@ -40,6 +39,7 @@ class GifPickerActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = Color.rgb(22, 22, 24)
         window.navigationBarColor = Color.rgb(18, 18, 20)
+        if (KeyboardPrivacySession.protectedInput || KeyboardPrefs.incognitoEnabled(this)) { finish(); return }
         setContentView(buildUi())
         loadGifs("")
     }
@@ -51,12 +51,16 @@ class GifPickerActivity : Activity() {
             setPadding(dp(12), dp(10), dp(12), dp(10))
         }
         root.addView(TextView(this).apply {
-            text = "GIFs"
+            text = "GIFs • online"
             textSize = 23f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER_VERTICAL
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
 
+        root.addView(TextView(this).apply {
+            text = "Searches and previews use the Ana server / KLIPY. Tapping a GIF downloads it before insertion. From phone uses the local picker."
+            textSize = 12f; setTextColor(Color.LTGRAY)
+        })
         val searchRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         search = EditText(this).apply {
             hint = "Search KLIPY"
@@ -121,13 +125,14 @@ class GifPickerActivity : Activity() {
     private fun runSearch() = loadGifs(search.text.toString().trim())
 
     private fun loadGifs(query: String) {
+        if (KeyboardPrefs.incognitoEnabled(this)) { status.text = "Online GIFs are paused in Incognito"; return }
         val thisRequest = ++requestId
         progress.visibility = View.VISIBLE
         status.text = "Loading…"
         results.removeAllViews()
         io.execute {
             try {
-                val items = fetchWithFallbacks(query)
+                val items = GifRepository.fetch(query, KeyboardPrefs.baseUrl(this))
                 runOnUiThread {
                     if (thisRequest != requestId || isFinishing) return@runOnUiThread
                     progress.visibility = View.GONE
@@ -143,95 +148,6 @@ class GifPickerActivity : Activity() {
                 }
             }
         }
-    }
-
-    private fun fetchWithFallbacks(query: String): List<GifItem> {
-        val errors = mutableListOf<String>()
-        val encoded = URLEncoder.encode(query, "UTF-8")
-        val base = KeyboardPrefs.baseUrl(this).trimEnd('/')
-        if (base.startsWith("https://")) {
-            val proxy = "$base/api/translate?mode=gifs&limit=18" + if (query.isBlank()) "" else "&q=$encoded"
-            try { return fetchNormalized(proxy).takeIf { it.isNotEmpty() } ?: emptyList() }
-            catch (e: Exception) { errors += "Ana proxy ${e.message.orEmpty()}" }
-        }
-
-        val v2 = if (query.isBlank()) {
-            "https://api.klipy.com/v2/featured?key=$KLIPY_FALLBACK_KEY&searchfilter=gif&locale=en_US&contentfilter=medium&media_filter=gif,tinygif&limit=18"
-        } else {
-            "https://api.klipy.com/v2/search?key=$KLIPY_FALLBACK_KEY&q=$encoded&searchfilter=gif&locale=en_US&contentfilter=medium&media_filter=gif,tinygif&limit=18"
-        }
-        try { return fetchKlipyV2(v2) } catch (e: Exception) { errors += "KLIPY v2 ${e.message.orEmpty()}" }
-
-        val action = if (query.isBlank()) "trending" else "search"
-        val v1 = "https://api.klipy.com/api/v1/$KLIPY_FALLBACK_KEY/gifs/$action?page=1&per_page=18&customer_id=ana-keyboard&locale=en_US" +
-            if (query.isBlank()) "" else "&q=$encoded"
-        try { return fetchKlipyV1(v1) } catch (e: Exception) { errors += "KLIPY v1 ${e.message.orEmpty()}" }
-        throw IllegalStateException(errors.lastOrNull()?.take(110) ?: "provider unavailable")
-    }
-
-    private fun openJson(endpoint: String): JSONObject {
-        val connection = URL(endpoint).openConnection() as HttpURLConnection
-        return try {
-            connection.connectTimeout = 7_000
-            connection.readTimeout = 10_000
-            connection.setRequestProperty("Accept", "application/json")
-            connection.setRequestProperty("Content-Type", "application/json")
-            connection.setRequestProperty("User-Agent", "AnaKeyboard/0.9")
-            val code = connection.responseCode
-            if (code !in 200..299) {
-                val errorBody = connection.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-                throw IllegalStateException("HTTP $code ${errorBody.take(70)}")
-            }
-            val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            JSONObject(body)
-        } finally {
-            connection.disconnect()
-        }
-    }
-
-    private fun fetchNormalized(endpoint: String): List<GifItem> {
-        val root = openJson(endpoint)
-        val array = root.optJSONArray("results") ?: return emptyList()
-        return buildList {
-            for (i in 0 until array.length()) {
-                val item = array.optJSONObject(i) ?: continue
-                val preview = item.optString("preview").takeIf { it.startsWith("https://") } ?: continue
-                val share = item.optString("share").takeIf { it.startsWith("https://") } ?: preview
-                add(GifItem(preview, share, item.optString("title", "GIF")))
-            }
-        }.take(18)
-    }
-
-    private fun fetchKlipyV2(endpoint: String): List<GifItem> {
-        val root = openJson(endpoint)
-        root.optJSONObject("errors")?.let { throw IllegalStateException(it.toString().take(90)) }
-        val array = root.optJSONArray("results") ?: return emptyList()
-        return buildList {
-            for (i in 0 until array.length()) {
-                val item = array.optJSONObject(i) ?: continue
-                val formats = item.optJSONObject("media_formats") ?: continue
-                fun media(name: String): String? = formats.optJSONObject(name)?.optString("url")?.takeIf { it.startsWith("https://") }
-                val preview = media("tinygif") ?: media("mediumgif") ?: media("gif") ?: continue
-                val share = media("gif") ?: media("mediumgif") ?: preview
-                add(GifItem(preview, share, item.optString("title", "GIF")))
-            }
-        }.take(18)
-    }
-
-    private fun fetchKlipyV1(endpoint: String): List<GifItem> {
-        val root = openJson(endpoint)
-        val array = root.optJSONObject("data")?.optJSONArray("data") ?: return emptyList()
-        return buildList {
-            for (i in 0 until array.length()) {
-                val item = array.optJSONObject(i) ?: continue
-                if (item.optString("type") == "ad") continue
-                val file = item.optJSONObject("file") ?: continue
-                fun media(size: String): String? = file.optJSONObject(size)?.optJSONObject("gif")?.optString("url")?.takeIf { it.startsWith("https://") }
-                val preview = media("xs") ?: media("sm") ?: media("md") ?: media("hd") ?: continue
-                val share = media("md") ?: media("sm") ?: media("hd") ?: preview
-                add(GifItem(preview, share, item.optString("title", "GIF")))
-            }
-        }.take(18)
     }
 
     private fun render(items: List<GifItem>) {
@@ -255,29 +171,41 @@ class GifPickerActivity : Activity() {
     }
 
     private fun loadPreview(view: ImageView, url: String) {
+        val generation = requestId
         io.execute {
-            var connection: HttpURLConnection? = null
             try {
-                connection = URL(url).openConnection() as HttpURLConnection
-                connection.connectTimeout = 7_000
-                connection.readTimeout = 10_000
-                connection.setRequestProperty("User-Agent", "AnaKeyboard/0.9")
-                connection.inputStream.use { input ->
-                    val bytes = input.readBytes()
-                    val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@use
-                    runOnUiThread { if (!isFinishing) view.setImageBitmap(bitmap) }
+                if (KeyboardPrefs.incognitoEnabled(this)) return@execute
+                val bytes = GifNetwork.bytes(url, 4 * 1024 * 1024)
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0 || bounds.outWidth > 4096 || bounds.outHeight > 4096) return@execute
+                val options = BitmapFactory.Options().apply {
+                    var sample = 1
+                    while (bounds.outWidth / sample > 600 || bounds.outHeight / sample > 600) sample *= 2
+                    inSampleSize = sample
                 }
-            } catch (_: Exception) {
-            } finally { connection?.disconnect() }
+                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return@execute
+                runOnUiThread { if (!isFinishing && generation == requestId) view.setImageBitmap(bitmap) else bitmap.recycle() }
+            } catch (_: Exception) { }
         }
     }
 
     private fun chooseOnlineGif(remoteUrl: String) {
-        val token = UUID.randomUUID().toString().replace("-", "")
-        GifSourceStore.put(this, token, remoteUrl)
-        val contentUri = Uri.Builder().scheme("content").authority(GIF_AUTHORITY).appendPath(token).build()
-        KeyboardPrefs.setPendingGifUri(this, contentUri.toString())
-        finish()
+        if (KeyboardPrefs.incognitoEnabled(this)) return
+        status.text = "Downloading GIF…"; progress.visibility = View.VISIBLE
+        io.execute {
+            try {
+                val bytes = GifNetwork.bytes(remoteUrl, GifCache.MAX_BYTES)
+                if (KeyboardPrefs.incognitoEnabled(this) || isFinishing) return@execute
+                val uri = GifCache.put(this, bytes)
+                runOnUiThread {
+                    if (isFinishing || KeyboardPrefs.incognitoEnabled(this)) return@runOnUiThread
+                    if (!KeyboardPrefs.incognitoEnabled(this) && uri.scheme == "content" && contentResolver.getType(uri) == "image/gif") KeyboardPrefs.setPendingGifUri(this, uri.toString()); finish()
+                }
+            } catch (_: Exception) {
+                runOnUiThread { if (!isFinishing) { progress.visibility = View.GONE; status.text = "Could not download GIF (maximum 12 MB). Try another or From phone." } }
+            }
+        }
     }
 
     private fun openPhoneGif() {
@@ -295,7 +223,7 @@ class GifPickerActivity : Activity() {
             val uri = data?.data
             if (uri != null) {
                 try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
-                KeyboardPrefs.setPendingGifUri(this, uri.toString())
+                if (!KeyboardPrefs.incognitoEnabled(this) && uri.scheme == "content" && contentResolver.getType(uri) == "image/gif") KeyboardPrefs.setPendingGifUri(this, uri.toString())
             }
             finish()
         }
@@ -305,8 +233,5 @@ class GifPickerActivity : Activity() {
 
     companion object {
         private const val REQUEST_GIF = 71
-        private const val GIF_AUTHORITY = "com.ana.keyboard.gifs"
-        // Public development fallback only. Production should use KLIPY_API_KEY on the Ana server.
-        private const val KLIPY_FALLBACK_KEY = "sandbox-mJokm7E2jH"
     }
 }

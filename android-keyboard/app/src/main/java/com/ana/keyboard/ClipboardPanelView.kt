@@ -7,7 +7,6 @@ import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.Button
-import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -54,32 +53,13 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
         addView(header, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
 
         addView(TextView(context).apply {
-            text = "Text clips stay local. Tap Photos for a recent photo or screenshot; Ana only uses Android's system picker."
+            text = "20 clips • up to 20,000 characters each • encrypted on this device. Codes expire after 60 seconds and cannot be pinned."
             textSize = 11f
             setTextColor(Color.LTGRAY)
             setPadding(dp(8), dp(2), dp(8), dp(6))
         })
 
-        val search = EditText(context).apply {
-            hint = "Search clipboard"
-            setHintTextColor(Color.GRAY)
-            setTextColor(Color.WHITE)
-            isSingleLine = true
-            textSize = 13f
-            setPadding(dp(12), dp(7), dp(12), dp(7))
-            backgroundTintList = ColorStateList.valueOf(Color.rgb(82, 82, 82))
-            addTextChangedListener(object : android.text.TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                    query = s?.toString().orEmpty().trim()
-                    renderItems()
-                }
-                override fun afterTextChanged(s: android.text.Editable?) = Unit
-            })
-        }
-        addView(search, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)).apply {
-            bottomMargin = dp(6)
-        })
+        addView(DrawerSearchView(context, "Search clipboard") { query = it.trim(); renderItems() })
 
         val scroll = ScrollView(context).apply {
             isFillViewport = true
@@ -128,7 +108,7 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
                 gravity = Gravity.CENTER_VERTICAL
             }
             val button = Button(context).apply {
-                text = clip.text.replace('\n', ' ').take(160)
+                text = clip.text.replace('\n', ' ').take(240) + if (clip.text.length > 240) "… (${clip.text.codePointCount(0, clip.text.length)} chars)" else ""
                 isAllCaps = false
                 textSize = 14f
                 setTextColor(Color.WHITE)
@@ -141,7 +121,7 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
                     setStroke(dp(1), Color.rgb(67, 67, 72))
                 }
                 setPadding(dp(14), dp(7), dp(14), dp(7))
-                contentDescription = "Paste copied text"
+                contentDescription = "Paste copied text, ${clip.text.codePointCount(0, clip.text.length)} characters"
                 setOnClickListener { listener?.onPaste(clip.text) }
             }
             row.addView(button, LayoutParams(0, dp(58), 1f))

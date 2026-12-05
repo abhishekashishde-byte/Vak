@@ -48,6 +48,9 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     private var pendingEntitySave: EntityPolicy.Candidate? = null
     private var inlineAutofill: InlineAutofillController? = null
     private lateinit var emojiPanel: EmojiPanelView
+    private lateinit var editingPanel: EditingPanelView
+    private val editorActions = EditorActions { currentInputConnection }
+    private var clipboardActive = false
     private lateinit var clipboardPanel: ClipboardPanelView
     private lateinit var translationPicker: TranslationLanguagePickerView
     private lateinit var inputLanguagePicker: InputLanguagePickerView
@@ -72,6 +75,14 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     private val vibrator by lazy { getSystemService(Context.VIBRATOR_SERVICE) as Vibrator }
     private val audioManager by lazy { getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     private val clipboardManager by lazy { getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager }
+    private val clipboardSession by lazy {
+        ClipboardSession(this, mainHandler, { ClipboardSession.read(clipboardManager) },
+            { ClipboardSession.clearMatching(clipboardManager, it) }, {
+                syncQuickClipboard()
+                if (::clipboardPanel.isInitialized && clipboardPanel.visibility == View.VISIBLE) clipboardPanel.setItems(KeyboardPrefs.clipboardItems(this))
+                requestSuggestionsSoon()
+            })
+    }
     private var quickClipboardText = ""
     private var quickClipboardImageUri = ""
     private var quickClipboardImageMime = ""
@@ -81,6 +92,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     private val privateStorageChanged: () -> Unit = {
         mainHandler.post {
             if (::keyboard.isInitialized) {
+                refreshQuickClipboard()
                 refreshTypingCache()
                 suggestionEngine.refreshUserData()
                 updateAiAvailability()
@@ -89,9 +101,10 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         }
     }
     private val clipboardListener = ClipboardManager.OnPrimaryClipChangedListener {
-        if (!isInputViewShown || isSensitiveField() || KeyboardPrefs.incognitoEnabled(this)) return@OnPrimaryClipChangedListener
         mainHandler.post {
+            if (!clipboardActive) return@post
             refreshQuickClipboard()
+            if (::clipboardPanel.isInitialized && clipboardPanel.visibility == View.VISIBLE) clipboardPanel.setItems(KeyboardPrefs.clipboardItems(this))
             requestSuggestionsSoon()
         }
     }
@@ -242,7 +255,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
 
     private val suggestionRunnable = Runnable {
         if (isSensitiveField() || KeyboardPrefs.incognitoEnabled(this)) {
-            clearSuggestions()
+            showEntries(listOfNotNull(clipboardQuickEntry()))
             return@Runnable
         }
         if (showEntitySuggestions()) return@Runnable
@@ -361,9 +374,10 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
             addAi("formal", "Formal", AnaApi.Action.FORMAL)
             addAi("du", "Du", AnaApi.Action.DU)
             addAi("sie", "Sie", AnaApi.Action.SIE)
+            toolbar.addView(actionButton("Edit") { showEditingPanel() })
             if (show("clipboard")) toolbar.addView(iconButton(R.drawable.ic_clipboard, "Clipboard") { showClipboardPanel() })
             if (show("undo")) toolbar.addView(actionButton("Undo") { performUndo() })
-            if (show("redo")) toolbar.addView(actionButton("Redo") { sendEditorShortcut(KeyEvent.KEYCODE_Z, KeyEvent.META_CTRL_ON or KeyEvent.META_SHIFT_ON) })
+            if (show("redo")) toolbar.addView(actionButton("Redo") { editorActions.context(android.R.id.redo) })
             if (show("select_all")) toolbar.addView(actionButton("Select all") { performSelectAll() })
             if (show("app_ai")) {
                 appAiButton = actionButton(if (isAppAiAllowed()) "AI app ✓" else "AI app off") { toggleCurrentAppAi() }
@@ -497,12 +511,14 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
                 override fun onEmoji(emoji: String) {
                     currentInputConnection?.let { connection ->
                         finishLocalComposition(connection)
-                        connection.commitText(emoji, 1)
+                        if (connection.commitText(emoji, 1)) KeyboardPrefs.rememberEmoji(this@AnaKeyboardService, emoji)
                     }
                     clearSuggestions()
                 }
 
+                override fun onBackspace() { currentInputConnection?.let { finishLocalComposition(it) }; editorActions.backspace() }
                 override fun onGifRequested() {
+                    if (isSensitiveField() || KeyboardPrefs.incognitoEnabled(this@AnaKeyboardService)) { showStatus("Online GIFs are paused in private input"); return }
                     startActivity(Intent(this@AnaKeyboardService, GifPickerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     showStatus("Search GIFs")
                 }
@@ -514,11 +530,11 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
             visibility = View.GONE
             listener = object : ClipboardPanelView.Listener {
                 override fun onPaste(text: String) {
+                    if (isSensitiveField() || KeyboardPrefs.incognitoEnabled(this@AnaKeyboardService)) return
                     currentInputConnection?.let { connection ->
                         finishLocalComposition(connection)
                         connection.commitText(text, 1)
                     }
-                    KeyboardPrefs.rememberClipboard(this@AnaKeyboardService, text)
                     showLetterKeyboard()
                     requestSuggestionsSoon()
                 }
@@ -582,6 +598,8 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
             }
         }
 
+        editingPanel = EditingPanelView(this) { handleEditingAction(it) }.apply { visibility = View.GONE }
+        contentHost.addView(editingPanel, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         contentHost.addView(keyboard, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         contentHost.addView(emojiPanel, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         contentHost.addView(clipboardPanel, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -610,6 +628,9 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         finishEntitySession()
         super.onStartInput(attribute, restarting)
+        clipboardActive = false
+        clipboardSession.hide()
+        editorActions.reset()
         inlineAutofill?.newSession()
         wordDelete = null
         KeyboardPrivacySession.protectedInput = isSensitiveField()
@@ -638,6 +659,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        clipboardActive = true
         KeyboardPrivacySession.protectedInput = isSensitiveField()
         if (!entitySession.boundTo(currentInputConnection)) entitySession.start(info, currentInputConnection, isSensitiveField())
         composingBuffer.clear()
@@ -665,7 +687,17 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         }
     }
 
+    override fun onFinishInputView(finishingInput: Boolean) {
+        clipboardActive = false
+        clipboardSession.hide()
+        syncQuickClipboard()
+        super.onFinishInputView(finishingInput)
+    }
+
     override fun onFinishInput() {
+        clipboardActive = false
+        clipboardSession.hide()
+        syncQuickClipboard()
         finishEntitySession()
         inlineAutofill?.newSession()
         KeyboardPrivacySession.protectedInput = false
@@ -742,6 +774,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     }
 
     private fun hidePanels() {
+        if (::editingPanel.isInitialized) editingPanel.visibility = View.GONE
         if (::emojiPanel.isInitialized) emojiPanel.visibility = View.GONE
         if (::clipboardPanel.isInitialized) clipboardPanel.visibility = View.GONE
         if (::translationPicker.isInitialized) translationPicker.visibility = View.GONE
@@ -752,6 +785,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     private fun showEmojiPanel() {
         stopVoiceTyping(false)
         hidePanels()
+        emojiPanel.refresh()
         emojiPanel.visibility = View.VISIBLE
         showStatus("Emoji & GIF")
     }
@@ -790,14 +824,38 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     }
 
     private fun refreshClipboardPanel() {
-        if (isSensitiveField()) return
-        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        val primary = clipboard.primaryClip
-        if (primary != null && primary.itemCount > 0 && !primary.description.hasMimeType("image/*")) {
-            val text = primary.getItemAt(0).coerceToText(this)?.toString()?.trim().orEmpty()
-            if (text.isNotBlank()) KeyboardPrefs.rememberClipboard(this, text)
-        }
+        if (isSensitiveField() || KeyboardPrefs.incognitoEnabled(this)) return
         clipboardPanel.setItems(KeyboardPrefs.clipboardItems(this))
+    }
+
+    private fun showEditingPanel() {
+        currentInputConnection?.let { finishLocalComposition(it) }
+        stopVoiceTyping(false)
+        hidePanels()
+        editingPanel.setSelecting(editorActions.selecting)
+        editingPanel.visibility = View.VISIBLE
+        showStatus("Editing • availability depends on the receiving app")
+    }
+
+    private fun handleEditingAction(label: String) {
+        currentInputConnection?.let { finishLocalComposition(it) }
+        when (label) {
+            "ABC" -> { showLetterKeyboard(); return }
+            "Select" -> { editorActions.selecting = !editorActions.selecting; editingPanel.setSelecting(editorActions.selecting); return }
+        }
+        val direction = when (label) {
+            "Left" -> EditorActions.Direction.LEFT; "Right" -> EditorActions.Direction.RIGHT
+            "Up" -> EditorActions.Direction.UP; "Down" -> EditorActions.Direction.DOWN; else -> null
+        }
+        val sent = if (direction != null) editorActions.move(direction) else {
+            val id = when (label) {
+                "Select all" -> android.R.id.selectAll; "Cut" -> android.R.id.cut; "Copy" -> android.R.id.copy
+                "Paste" -> android.R.id.paste; "Undo" -> android.R.id.undo; "Redo" -> android.R.id.redo; else -> return
+            }
+            editorActions.context(id)
+        }
+        clearSuggestions()
+        showStatus(if (sent) "$label requested" else "This editor does not support $label")
     }
 
     private fun showLetterKeyboard() {
@@ -1182,39 +1240,36 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         }
     }
 
-    private fun refreshQuickClipboard() {
-        quickClipboardText = ""
-        quickClipboardImageUri = ""
-        quickClipboardImageMime = ""
-        if (isSensitiveField() || KeyboardPrefs.incognitoEnabled(this)) return
+    private fun clipboardAccess(): ClipboardPolicy.Access {
+        val info = currentInputEditorInfo
+        return ClipboardPolicy.access(clipboardActive, KeyboardPrefs.incognitoEnabled(this), isPasswordField(),
+            info != null && (info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0,
+            KeyboardPrivacyPolicy.isSensitivePackage(currentAppPackage()), isOtpField())
+    }
 
-        try {
-            val clip = clipboardManager.primaryClip ?: return
-            if (clip.itemCount == 0) return
-            val item = clip.getItemAt(0)
-            val description = clip.description
-            val imageMime = description.filterMimeTypes("image/*")?.firstOrNull()
-            val imageUri = item.uri
-            if (imageUri != null && !imageMime.isNullOrBlank()) {
-                quickClipboardImageUri = imageUri.toString()
-                quickClipboardImageMime = imageMime
-                return
-            }
-            quickClipboardText = item.coerceToText(this)?.toString()?.trim()?.take(800).orEmpty()
-        } catch (_: Exception) {
-            quickClipboardText = ""
-            quickClipboardImageUri = ""
-            quickClipboardImageMime = ""
-        }
+    private fun syncQuickClipboard() {
+        val value = clipboardSession.quick
+        quickClipboardText = value?.text.orEmpty()
+        quickClipboardImageUri = value?.imageUri.orEmpty()
+        quickClipboardImageMime = value?.imageMime.orEmpty()
+    }
+
+    private fun refreshQuickClipboard() {
+        clipboardSession.capture(clipboardAccess())
+        syncQuickClipboard()
     }
 
     private fun clipboardQuickEntry(): SuggestionEntry? {
-        if (isSensitiveField() || KeyboardPrefs.incognitoEnabled(this)) return null
-        if (quickClipboardImageUri.isNotBlank() && editorAcceptsMime(quickClipboardImageMime.ifBlank { "image/*" })) {
+        val access = clipboardAccess()
+        if (access == ClipboardPolicy.Access.NONE) return null
+        clipboardSession.expireQuickIfNeeded()
+        syncQuickClipboard()
+        clipboardSession.otp?.let { return SuggestionEntry("Paste code · $it", it, SuggestionKind.CLIPBOARD) }
+        if (access == ClipboardPolicy.Access.OTP_ONLY) return null
+        if (quickClipboardImageUri.isNotBlank() && editorAcceptsMime(quickClipboardImageMime)) {
             return SuggestionEntry("Paste image", quickClipboardImageUri, SuggestionKind.IMAGE, quickClipboardImageMime)
         }
-
-        val value = quickClipboardText.trim()
+        val value = quickClipboardText
         if (value.isBlank()) return null
         val label = "Paste · " + value.replace('\n', ' ').replace(Regex("\\s+"), " ").take(20)
         return SuggestionEntry(label, value, SuggestionKind.CLIPBOARD)
@@ -1222,7 +1277,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
 
     private fun requestSuggestionsSoon() {
         mainHandler.removeCallbacks(suggestionRunnable)
-        if (isSensitiveField() || KeyboardPrefs.incognitoEnabled(this)) {
+        if (clipboardAccess() != ClipboardPolicy.Access.OTP_ONLY && (isSensitiveField() || KeyboardPrefs.incognitoEnabled(this))) {
             clearSuggestions()
             return
         }
@@ -1632,9 +1687,10 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
                 if (cachedAutoSpaceSuggestion) requestSuggestionsSoon()
             }
             SuggestionKind.CLIPBOARD -> {
+                val current = clipboardQuickEntry() ?: return
+                if (current.value != entry.value) return
                 finishLocalComposition(connection)
                 connection.commitText(entry.value, 1)
-                KeyboardPrefs.rememberClipboard(this, entry.value)
                 clearSuggestions()
                 refreshShiftFromEditor()
             }
@@ -1838,7 +1894,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     private fun performUndo() {
         if (undoLastSentenceCorrection()) return
         if (undoLastAutoCorrection()) return
-        sendEditorShortcut(KeyEvent.KEYCODE_Z, KeyEvent.META_CTRL_ON)
+        editorActions.context(android.R.id.undo)
     }
 
     private fun sendEditorShortcut(keyCode: Int, metaState: Int) {
@@ -1975,33 +2031,11 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         }
     }
 
-    private fun editorAcceptsMime(mimeType: String): Boolean {
-        val supported = currentInputEditorInfo?.contentMimeTypes.orEmpty()
-        if (supported.isEmpty()) return false
-        val safe = mimeType.ifBlank { "image/*" }
-        val major = safe.substringBefore('/', "")
-        return supported.any { candidate ->
-            candidate == safe ||
-                candidate == "*/*" ||
-                (candidate.endsWith("/*") && major.isNotBlank() && candidate.substringBefore('/') == major)
-        }
-    }
+    private fun editorAcceptsMime(mimeType: String): Boolean = RichContentInserter.accepts(currentInputEditorInfo, mimeType)
 
-    private fun commitRichImage(uri: Uri, mimeType: String, label: String): Boolean {
-        if (isSensitiveField() || KeyboardPrefs.incognitoEnabled(this)) return false
-        val safeMime = mimeType.ifBlank { "image/*" }
-        if (!editorAcceptsMime(safeMime)) return false
-        val content = InputContentInfo(uri, ClipDescription(label, arrayOf(safeMime)), null)
-        return try {
-            currentInputConnection?.commitContent(
-                content,
-                InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION,
-                null
-            ) == true
-        } catch (_: Exception) {
-            false
-        }
-    }
+    private fun commitRichImage(uri: Uri, mimeType: String, label: String): Boolean =
+        RichContentInserter.insert(currentInputConnection, currentInputEditorInfo, uri, mimeType,
+            isSensitiveField() || KeyboardPrefs.incognitoEnabled(this), label)
 
     private fun commitPendingImageIfAny() {
         val pending = KeyboardPrefs.consumePendingImage(this) ?: return
@@ -2013,24 +2047,10 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
 
     private fun commitPendingGifIfAny() {
         val raw = KeyboardPrefs.consumePendingGifUri(this)
-        if (raw.isBlank() || isSensitiveField()) return
+        if (raw.isBlank() || isSensitiveField() || KeyboardPrefs.incognitoEnabled(this)) return
         val uri = try { Uri.parse(raw) } catch (_: Exception) { return }
-        val supported = currentInputEditorInfo?.contentMimeTypes.orEmpty()
-        if (supported.none { it == "image/gif" || it == "image/*" || it == "image/*;" }) {
-            showStatus("This app does not accept GIFs from keyboards")
-            return
-        }
-        val content = InputContentInfo(uri, ClipDescription("GIF", arrayOf("image/gif")), null)
-        val committed = try {
-            currentInputConnection?.commitContent(
-                content,
-                InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION,
-                null
-            ) == true
-        } catch (_: Exception) {
-            false
-        }
-        showStatus(if (committed) "GIF inserted" else "This app could not insert the GIF")
+        val committed = commitRichImage(uri, "image/gif", "GIF")
+        showStatus(if (committed) "GIF inserted" else "This app does not accept GIFs from keyboards")
     }
 
     private fun isPasswordField(): Boolean {
@@ -2048,10 +2068,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
 
     private fun isOtpField(): Boolean {
         val info = currentInputEditorInfo ?: return false
-        val hint = listOfNotNull(info.hintText?.toString(), info.label?.toString(), info.fieldName, info.privateImeOptions)
-            .joinToString(" ").lowercase()
-        return Regex("""\b(otp|one[ -]?time(?: password| code)?|verification[ -]?code|sms[ -]?code|auth(?:entication)?[ -]?code|security[ -]?code|passcode)\b""")
-            .containsMatchIn(hint)
+        return ClipboardPolicy.isOtpField(listOfNotNull(info.hintText?.toString(), info.label?.toString(), info.fieldName, info.privateImeOptions).joinToString(" "))
     }
 
     private fun isEmailField(): Boolean {
@@ -2112,7 +2129,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         voiceButton?.isEnabled = !privateField && !incognito
         if (privateField) {
             dismissSentenceProposal(markChecked = false)
-            status.text = "PRIVATE FIELD • Ana AI, voice, learning and clipboard are off"
+            status.text = if (clipboardAccess() == ClipboardPolicy.Access.OTP_ONLY) "OTP FIELD • code paste only • no learning or history" else "PRIVATE FIELD • Ana AI, voice, learning and clipboard are off"
             clearSuggestions()
         } else if (incognito) {
             dismissSentenceProposal(markChecked = false)
@@ -2821,6 +2838,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     private fun defaultStatus(): String = when {
         CloudActivity.aiActive -> "CLOUD AI • HTTPS • " + if (KeyboardPrefs.privacyShieldEnabled(this)) "masking enabled" else "masking off"
         CloudActivity.syncActive -> "CLOUD SYNC • account learning"
+        clipboardAccess() == ClipboardPolicy.Access.OTP_ONLY -> "OTP FIELD • code paste only • no learning or history"
         isSensitiveField() -> "PRIVATE INPUT • learning, clipboard and cloud tools paused"
         KeyboardPrefs.incognitoEnabled(this) -> "INCOGNITO • local typing only"
         voiceListening -> if (voiceRecognizerOnDevice) "VOICE • on-device recognition" else "VOICE • system service may use network"
@@ -2848,6 +2866,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         SecurePreferences.removeStateListener(privateStorageChanged)
         CloudActivity.removeListener(cloudActivityChanged)
         KeyboardPrivacySession.protectedInput = false
+        clipboardSession.close()
         try { clipboardManager.removePrimaryClipChangedListener(clipboardListener) } catch (_: Exception) {}
         suggestionEngine.close()
         executor.shutdownNow().filterIsInstance<CloudRequest>().forEach { it.finish() }

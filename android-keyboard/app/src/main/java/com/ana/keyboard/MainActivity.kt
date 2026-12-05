@@ -512,7 +512,7 @@ class MainActivity : Activity() {
         })
 
         root.addView(section("Clipboard"))
-        root.addView(infoCard("Recent clips", "Ana stores up to 10 recent text clips locally when you open its clipboard panel."))
+        root.addView(infoCard("Recent clips", "Ana captures up to 20 text clips while its keyboard is visible, including the current clip when it opens. Each clip holds up to 20,000 characters, with full-text search, pinning and individual deletion. Longer copies use the first 20,000 characters."))
         root.addView(infoCard("Photos & screenshots", "Open Clipboard → Photos to choose a recent photo or screenshot with Android's system picker. If an image is already on the clipboard, Ana can offer Paste image when the current app supports rich image input."))
         root.addView(actionCard("Clear Ana clipboard history") {
             KeyboardPrefs.clearClipboardHistory(this)
@@ -798,8 +798,8 @@ class MainActivity : Activity() {
         root.addView(infoCard("Cloud AI is clearly labelled", "Writing, translation and optional paragraph correction use your Ana server over HTTPS. CLOUD AI stays visible throughout processing. Privacy Shield masks recognized patterns; it does not make these tools offline or end-to-end encrypted."))
         root.addView(infoCard("Smart paragraph AI is opt-in", "Cloud paragraph checking is off by default. When enabled, choose Review before replacing or Apply automatically under Typing. Ana still runs safety checks before any paragraph replacement."))
         root.addView(infoCard("Private apps and fields", "Recognized banking, wallet, authenticator and password-manager apps pause cloud tools, voice, learning and clipboard capture. Passwords, recognized OTP fields and Android no-learning fields receive the same protection. App recognition uses package-name rules and cannot identify every private app."))
-        root.addView(infoCard("Private fields", "Passwords, OTP / verification-code fields and apps that request no personalised learning automatically disable Ana AI, voice, suggestions and clipboard history."))
-        root.addView(infoCard("Clipboard stays local", "Clipboard history is stored only on this device. Unpinned clips expire after 1 hour; pinned clips remain until you clear or unpin them. Incognito mode does not add clipboard history."))
+        root.addView(infoCard("Private fields", "Passwords and no-learning fields disable Ana AI, voice, suggestions and clipboard history. OTP fields allow only short-lived code paste; no learning or history. Private banking/password-manager apps keep all clipboard features off."))
+        root.addView(infoCard("Clipboard stays local", "Clipboard history is stored only on this device. Unpinned clips expire after 1 hour; pinned clips remain until individually deleted or unpinned. Recognized verification codes are never stored or pinned. Code quick-paste and the matching system clip are cleared after 60 seconds from copying; expiry is rechecked on restart. Incognito mode does not add clipboard history."))
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {

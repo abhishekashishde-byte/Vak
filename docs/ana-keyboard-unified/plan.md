@@ -17,3 +17,7 @@ The shared privacy policy protects password/OTP/no-learning fields and recognize
 `.github/workflows/ana-keyboard-unified-checks.yml` runs all existing and foundation unit tests and API-35 emulator Keystore/migration tests on branch pushes, uploading reports only. This environment initially has no Gradle, Kotlin compiler or Android SDK; use GitHub Actions for actual compilation/tests and fetch failure logs via the GitHub connector. Do not report unexecuted tests as passed. Production build/signing workflows remain unchanged.
 
 Latest saved APK: `Ana-Keyboard-Safe.apk`, Library ID `libfile_ab1dda25d2708191a252c377fe8bff19`, backing ID `file_0000000067c0820a8a718bf3a189297e`, 3,587,292 bytes; baseline versionName 0.21.5/versionCode 29. A scratch copy originally exists at `/workspace/scratch/651cd6f43ac0/ana-audit/Ana/Ana-Keyboard-Safe.apk`; use the saved Library item if it is gone. Verify the signing certificate before final delivery. Current development copy: `/workspace/scratch/651cd6f43ac0/ana-development`, reconstructed from the pinned baseline through the GitHub connector. The repository branch is durable; the scratch directory is not authoritative.
+
+## Clipboard capacity addition (5 December 2026)
+
+The user requested larger clipboard entries. Stage 4 raises stored and quick-paste payloads from 800 to 20,000 Unicode characters per entry (20 entries total), preserves whitespace and multiline text, and discloses the limit in settings. This stays part of the one combined final APK; no intermediate APK delivery.
