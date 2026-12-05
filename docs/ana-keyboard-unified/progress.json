@@ -5,7 +5,11 @@
   "base_commit": "4956bd51a7c13fd3bc48f322eedbb03d1f80a90f",
   "delivery_policy": "One final combined APK only after all six stages pass; no intermediate APK delivery",
   "next_stage": 4,
-  "lease": null,
+  "lease": {
+    "owner": "stage-4-clipboard-emoji-editing-2026-12-05T14:14:58.097Z",
+    "started_at": "2026-12-05T14:14:58.097Z",
+    "note": "Authorized stage 4 and larger per-entry clipboard text capacity; wait for clearance."
+  },
   "automation_id": "Automation_a8ceadf460c08191900197ae35a6b035",
   "stages": [
     {
@@ -154,7 +158,7 @@
     {
       "number": 4,
       "title": "Clipboard, emoji and editing",
-      "status": "pending",
+      "status": "in_progress",
       "acceptance": [
         "Capture clipboard changes while IME active and current clip on input-view start; 20 clips, pins/search/delete and safe image paste",
         "Context-aware OTP quick paste and 60-second expiry with actual removal, scheduled/live and restart cleanup; do not treat postcodes as OTP by length alone",
