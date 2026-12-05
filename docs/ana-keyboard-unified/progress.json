@@ -4,12 +4,8 @@
   "branch": "ana/keyboard-unified-2026-12",
   "base_commit": "4956bd51a7c13fd3bc48f322eedbb03d1f80a90f",
   "delivery_policy": "One final combined APK only after all six stages pass; no intermediate APK delivery",
-  "next_stage": 3,
-  "lease": {
-    "owner": "stage-3-entities-autofill",
-    "started_at": "2026-12-05T13:41:51.558Z",
-    "note": "Authorized stage 3 implementation; wait for lease clearance."
-  },
+  "next_stage": 4,
+  "lease": null,
   "automation_id": "Automation_a8ceadf460c08191900197ae35a6b035",
   "stages": [
     {
@@ -102,7 +98,7 @@
     {
       "number": 3,
       "title": "Entities and system inline autofill",
-      "status": "awaiting_ci",
+      "status": "complete",
       "acceptance": [
         "Email capture on typing, paste and field changes; suggestions in empty email fields",
         "Address inputType plus hint recognition, full street/postcode/city and multiline capture",
@@ -118,6 +114,33 @@
             "Android XML parsed",
             "Workflow YAML parsed"
           ]
+        },
+        {
+          "type": "GitHub Actions",
+          "run_id": 47528284448,
+          "job_id": 145699593195,
+          "commit": "19fcabe516f25de031ebfbe60e8e1624a4e31c7e",
+          "url": "https://github.com/abhishekashishde-byte/Vak/actions/runs/47528284448",
+          "conclusion": "success",
+          "unit_tests": 54,
+          "android_instrumentation_tests": 21,
+          "failures": 0,
+          "skipped": 0,
+          "checks": [
+            "All existing and new unit tests compiled and executed",
+            "API-35 Android instrumentation: all previous typing/gesture/Keystore/migration regression tests",
+            "Typed and pasted email capture, empty/prefix suggestions, stale editor snapshot retention",
+            "Real EditText/InputConnection mid-field replacement, generic message token replacement and multiline address insertion",
+            "Address derivation, word-prediction-independent entity memory, phone/IBAN opt-in and master control",
+            "Protected-field no-read and Incognito no-save checks",
+            "Actual Android inline request metadata and unsupported-version fallback",
+            "Controlled provider-view callbacks: late response rejection, view reuse across host rebuild/filtering and local-strip fallback"
+          ],
+          "limitations": [
+            "Inline host tests use controlled provider-view callbacks; end-to-end Google/Samsung/Bitwarden and physical-device regression remain stage-6 checks.",
+            "API-28/29 keyboard-service startup remains in the stage-6 compatibility matrix.",
+            "Address-part extraction recognizes German postcode/city lines; complete multiline address values remain available for other formats."
+          ]
         }
       ],
       "blocking_reason": null,
@@ -125,7 +148,8 @@
         "Reuses encrypted email/form stores and retains legacy keys; bounded prefix lookup over at most 24 values per form category.",
         "System Autofill chips remain owned by the selected provider; availability varies by provider and receiving field.",
         "Native request/view-host lifecycle tests do not establish Google/Samsung/Bitwarden end-to-end compatibility; provider/device regression remains part of stage 6."
-      ]
+      ],
+      "implementation_commit": "19fcabe516f25de031ebfbe60e8e1624a4e31c7e"
     },
     {
       "number": 4,
