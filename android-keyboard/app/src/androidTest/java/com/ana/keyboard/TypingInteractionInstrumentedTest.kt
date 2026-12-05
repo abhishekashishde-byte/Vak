@@ -29,10 +29,12 @@ class TypingInteractionInstrumentedTest {
             val key = (field.get(view) as List<AnaKeyboardView.PlacedKey>).first { it.key.code == code }
             return key.rect.centerX() to key.rect.centerY()
         }
+        private var downTime = 0L
         fun event(time: Long, action: Int, vararg pointers: Pair<Int, Pair<Float, Float>>) {
             val properties = pointers.map { (id, _) -> MotionEvent.PointerProperties().apply { this.id = id; toolType = MotionEvent.TOOL_TYPE_FINGER } }.toTypedArray()
             val coordinates = pointers.map { (_, point) -> MotionEvent.PointerCoords().apply { x = point.first; y = point.second; pressure = 1f; size = 1f } }.toTypedArray()
-            val event = MotionEvent.obtain(time - 500, time, action, pointers.size, properties, coordinates,
+            if (action == MotionEvent.ACTION_DOWN) downTime = time
+            val event = MotionEvent.obtain(downTime, time, action, pointers.size, properties, coordinates,
                 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
             view.onTouchEvent(event)
             event.recycle()

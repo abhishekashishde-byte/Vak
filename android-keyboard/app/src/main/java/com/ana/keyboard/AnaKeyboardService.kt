@@ -866,6 +866,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         if (isSensitiveField()) return false
         val connection = currentInputConnection ?: return false
         finishLocalComposition(connection)
+        connection.finishComposingText()
         resetSpatialWord()
         smartSentenceToken++
         mainHandler.removeCallbacks(smartSentenceRunnable)
@@ -1648,7 +1649,6 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     private fun immediateCorrection(word: String): String? {
         if (!cachedAutoCorrectionEnabled || isSensitiveField() || KeyboardPrefs.incognitoEnabled(this) || isEmailField()) return null
         if (word.length < 3 || word.firstOrNull()?.isUpperCase() == true || word.lowercase() in cachedPersonalWords) return null
-        cachedLearnedCorrections[word.lowercase()]?.let { return it }
         val fast = suggestionEngine.fastResult(word)
         if (fast.highConfidenceTypo) return fast.suggestions.firstOrNull()
         if (suggestionEngine.contextBadge() == "HIN" || suggestionEngine.isKnownWord(word)) return null

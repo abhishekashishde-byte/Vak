@@ -577,7 +577,7 @@ class AnaKeyboardView @JvmOverloads constructor(
     }
 
     private fun drawTrail(canvas: Canvas, colors: Palette) {
-        if (!KeyboardPrefs.glideTrailEnabled(context)) return
+        if (!KeyboardPrefs.glideTypingEnabled(context) || !KeyboardPrefs.glideTrailEnabled(context)) return
         val points = if (gliding) glidePoints else fadingTrail
         if (points.size < 2) return
         val alpha = if (gliding) 210 else trailAlpha

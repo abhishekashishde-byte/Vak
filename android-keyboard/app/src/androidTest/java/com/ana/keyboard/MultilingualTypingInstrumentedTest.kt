@@ -40,22 +40,48 @@ class MultilingualTypingInstrumentedTest {
         SecurePreferences.runAfterInitialization { ready.countDown() }
         assertTrue(ready.await(20, TimeUnit.SECONDS))
         KeyboardPrefs.addPersonalWord(context, "Arz", "EN", false)
+        KeyboardPrefs.learnCorrection(context, "hallo", "hello", "EN", false)
         val sink = AtomicReference<(String, List<String>, Boolean) -> Unit>({ _, _, _ -> })
         val engine = LocalSuggestionEngine(context, { word, choices, auto -> sink.get()(word, choices, auto) })
         try {
             engine.setLanguage("EN")
-            fun result(word: String): Pair<List<String>, Boolean> {
+            fun result(word: String, history: String = ""): Pair<List<String>, Boolean> {
                 val latch = CountDownLatch(1); var result = emptyList<String>() to false
                 sink.set { input, choices, auto -> if (input == word) { result = choices to auto; latch.countDown() } }
-                engine.request(word)
+                engine.request(word, history)
                 assertTrue("Correction timed out for $word", latch.await(20, TimeUnit.SECONDS))
                 return result
             }
-            assertTrue(result("hallo").first.isEmpty())
+            assertTrue(result("hallo", "vielen hallo").first.isEmpty())
             assertTrue(result("kya").first.isEmpty())
             assertTrue(result("Arz").first.isEmpty())
             assertEquals("don't", result("dont").first.first())
             assertEquals("the", result("teh").first.first())
-        } finally { engine.close(); KeyboardPrefs.removePersonalWord(context, "Arz", "EN", false) }
+        } finally {
+            engine.close()
+            KeyboardPrefs.removePersonalWord(context, "Arz", "EN", false)
+            KeyboardPrefs.removeLearnedCorrection(context, "hallo", "EN", false)
+        }
+    }
+
+    @Test fun glideCandidatesUseActualGeometryAcrossEnabledLanguages() {
+        val engine = LocalSuggestionEngine(context, { _, _, _ -> })
+        try {
+            engine.setLanguage("EN")
+            val centers = buildMap {
+                listOf("qwertyuiop", "asdfghjkl", "zxcvbnm").forEachIndexed { row, letters ->
+                    letters.forEachIndexed { column, letter ->
+                        put(letter, AnaKeyboardView.GlidePoint((column + 0.5f + row * 0.3f) / 10f, (row + 1f) / 4f))
+                    }
+                }
+            }
+            for (word in listOf("hello", "haus")) {
+                val trace = AnaKeyboardView.GlideTrace(word.replace("ll", "l"), word.map { centers.getValue(it) }, centers)
+                val latch = CountDownLatch(1); var decoded: String? = null
+                engine.decodeGlideAsync(trace) { decoded = it; latch.countDown() }
+                assertTrue("Glide decoder timed out", latch.await(20, TimeUnit.SECONDS))
+                assertEquals(word, decoded)
+            }
+        } finally { engine.close() }
     }
 }

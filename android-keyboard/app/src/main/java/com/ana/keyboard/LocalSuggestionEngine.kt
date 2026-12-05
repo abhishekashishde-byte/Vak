@@ -18,7 +18,7 @@ class LocalSuggestionEngine(
     @Volatile private var active = emptyList<String>()
     @Volatile private var inferred = "EN"
     @Volatile private var personalWords = emptySet<String>()
-    @Volatile private var learnedCorrections = emptyMap<String, String>()
+    @Volatile private var learnedCorrections = emptyMap<String, Map<String, String>>()
     @Volatile private var known = emptyMap<String, Set<String>>()
 
     init { setLanguage(KeyboardPrefs.inputBadge(context)) }
@@ -46,11 +46,9 @@ class LocalSuggestionEngine(
         personalWords = enabled.flatMap {
             KeyboardPrefs.personalDictionary(context, it) + KeyboardPrefs.sharedGlossaryTerms(context, it)
         }.map { it.lowercase() }.toSet()
-        val corrections = linkedMapOf<String, String>()
-        enabled.asReversed().forEach { language ->
-            KeyboardPrefs.learnedCorrections(context, language).forEach { (from, to) -> corrections[from.lowercase()] = to.lowercase() }
+        learnedCorrections = enabled.associateWith { language ->
+            KeyboardPrefs.learnedCorrections(context, language).mapKeys { it.key.lowercase() }.mapValues { it.value.lowercase() }
         }
-        learnedCorrections = corrections
         val token = generation.incrementAndGet()
         worker.execute {
             val loaded = enabled.associateWith { offline.knownWords(it) }
@@ -62,7 +60,7 @@ class LocalSuggestionEngine(
     fun fastResult(word: String): CoreLexicon.Result {
         val lower = word.trim().lowercase()
         if (lower in personalWords) return CoreLexicon.Result(emptyList(), false)
-        learnedCorrections[lower]?.let { return CoreLexicon.Result(listOf(it), true) }
+        learnedCorrections[inferred]?.get(lower)?.let { return CoreLexicon.Result(listOf(it), true) }
         val correction = if ("EN" in active) TypingCorrections.replacement(lower) else null
         return CoreLexicon.Result(listOfNotNull(correction), correction != null &&
             TypingQualityPolicy.allowAutomaticCorrection(inferred, word, true))
