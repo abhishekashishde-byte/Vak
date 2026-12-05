@@ -4,12 +4,8 @@
   "branch": "ana/keyboard-unified-2026-12",
   "base_commit": "4956bd51a7c13fd3bc48f322eedbb03d1f80a90f",
   "delivery_policy": "One final combined APK only after all six stages pass; no intermediate APK delivery",
-  "next_stage": 2,
-  "lease": {
-    "owner": "stage-2-typing",
-    "started_at": "2026-12-05T13:16:13.459Z",
-    "note": "Authorized next-stage implementation in progress; wait for lease clearance."
-  },
+  "next_stage": 3,
+  "lease": null,
   "automation_id": "Automation_a8ceadf460c08191900197ae35a6b035",
   "stages": [
     {
@@ -42,7 +38,7 @@
     {
       "number": 2,
       "title": "Typing engine and gestures",
-      "status": "awaiting_ci",
+      "status": "complete",
       "acceptance": [
         "Fast two-thumb taps with no dropped/reordered characters, adaptive decoding and measured latency",
         "Apostrophe/transposition correction, conservative autocorrect, three-slot local predictions",
@@ -58,13 +54,46 @@
             "Android XML parsed"
           ],
           "conclusion": "success"
+        },
+        {
+          "type": "GitHub Actions",
+          "run_id": 47525701729,
+          "job_id": 145691683252,
+          "commit": "e0b49bfc7c3adcb1b78bf4770470374d701cdabf",
+          "url": "https://github.com/abhishekashishde-byte/Vak/actions/runs/47525701729",
+          "conclusion": "success",
+          "unit_tests": 50,
+          "android_instrumentation_tests": 11,
+          "failures": 0,
+          "checks": [
+            "Pointer-ID reuse and reverse-release ordering: 50 three-letter bursts",
+            "180 tap no-drop dispatch and software draw benchmark",
+            "Spacebar cursor scrubbing",
+            "Optional glide activation, full trace endpoints and disabled mode",
+            "Real editor word-selection preview, release deletion and cancellation",
+            "EN/DE/Hinglish predictions without layout switching",
+            "Language-specific learned corrections, personal names, apostrophes and transpositions",
+            "English and German gesture candidates decoded using real bundled dictionaries",
+            "Existing Keystore and plaintext migration regression tests"
+          ],
+          "emulator_cpu_dispatch_and_draw_ms": {
+            "median": 1.498336,
+            "p95": 2.844949,
+            "samples": 150
+          },
+          "limitations": [
+            "Emulator event handling and software-draw timing is not physical touch-to-screen presentation latency.",
+            "Hinglish uses a smaller lexicon; uncertain automatic corrections remain disabled.",
+            "Receiving apps must support text extraction/selection for word-delete preview."
+          ]
         }
       ],
       "blocking_reason": null,
       "notes": [
         "Touch-event and software-draw benchmarks run on the emulator; physical device touch-to-present latency is not claimed.",
         "Fixes pointer-ID reuse by retaining completed presses independently of active pointer IDs."
-      ]
+      ],
+      "implementation_commit": "e0b49bfc7c3adcb1b78bf4770470374d701cdabf"
     },
     {
       "number": 3,
