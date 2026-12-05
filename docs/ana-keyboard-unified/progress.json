@@ -8,8 +8,8 @@
   "lease": {
     "owner": "finish-unified-2026-12-05T17:22:27.599Z",
     "started_at": "2026-12-05T17:22:27.599Z",
-    "heartbeat_at": "2026-12-05T17:57:47.032810+00:00",
-    "note": "Implementing isolated CPU local-writing runtime and optional pinned model download. All previous acceptance retained. Native/model/full CI validation pending; no APK/version/signing change."
+    "heartbeat_at": "2026-12-05T18:02:54.122734+00:00",
+    "note": "Full native/local model validation continues. Tighten real-IME cursor/source rechecks and voice/toolbar cancellation UI. No APK, no stage advancement, full quality/in-app download checks retained."
   },
   "automation_id": "Automation_a8ceadf460c08191900197ae35a6b035",
   "stages": [

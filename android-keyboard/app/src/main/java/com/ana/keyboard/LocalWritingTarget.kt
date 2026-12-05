@@ -32,6 +32,7 @@ class LocalWritingTarget(private val connection: InputConnection, private val ep
         return try {
             connection.finishComposingText()
             if (!connection.setSelection(absoluteCursor - source.length, absoluteCursor)) false
+            else if (connection.getSelectedText(0)?.toString() != source) { connection.setSelection(absoluteCursor, absoluteCursor); false }
             else if (connection.commitText(replacement, 1)) true
             else { connection.setSelection(absoluteCursor, absoluteCursor); false }
         } finally { connection.endBatchEdit() }

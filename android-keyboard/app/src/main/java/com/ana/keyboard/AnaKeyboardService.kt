@@ -345,6 +345,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         suggestionButtons.clear()
         voiceButton = null
         appAiButton = null
+        localWriterButton = null
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -2229,7 +2230,9 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     }
 
     private fun startVoiceTyping() {
+        val hadLocalWork = localWriter != null || localProposal != null
         cancelLocalWriting()
+        if (hadLocalWork) setAiBusy(false)
         if (!KeyboardPrefs.voiceTypingEnabled(this)) { showStatus("Voice typing is turned off in settings"); return }
         if (isSensitiveField() || KeyboardPrefs.incognitoEnabled(this)) { showStatus("Voice typing is disabled in this private context"); return }
         if (voiceMode == VoiceMode.EDIT_COMMAND && (KeyboardPrefs.strictOfflineVoice(this) || !isAppAiAllowed())) {
