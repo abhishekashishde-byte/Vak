@@ -299,7 +299,7 @@ class MainActivity : Activity() {
         val root = page("Languages")
         root.addView(summary("Typing layout and translation target are separate. You can type in English and translate to French, for example."))
 
-        root.addView(section("Typing language"))
+        root.addView(section("Typing layout"))
         KeyboardPrefs.inputLanguages.forEach { (name, badge) ->
             val layout = when (badge) {
                 "DE" -> "QWERTZ • German"
@@ -312,7 +312,14 @@ class MainActivity : Activity() {
             })
         }
 
-        root.addView(infoCard("Prediction follows this language", "Next-word predictions, autocorrect candidates, emoji suggestions and learned word-to-word patterns use the selected typing language. EN, DE and HIN keep separate local learning."))
+        root.addView(section("Languages enabled together"))
+        KeyboardPrefs.inputLanguages.forEach { (name, badge) ->
+            root.addView(switchRow(name, "Use this local dictionary without switching the typing layout", badge in KeyboardPrefs.enabledTypingBadges(this)) {
+                KeyboardPrefs.setTypingLanguageEnabled(this, badge, it)
+                renderLanguages()
+            })
+        }
+        root.addView(infoCard("Automatic language matching", "Ana checks all enabled dictionaries and recent words together. Words recognized in any enabled language are preserved. Roman Hindi / Hinglish uses a smaller local dictionary, so uncertain words remain suggestion-only."))
 
         root.addView(section("Translate to"))
         root.addView(infoCard("Current target", "${KeyboardPrefs.target(this)}  ·  ${KeyboardPrefs.targetBadge(this)}"))
@@ -451,10 +458,16 @@ class MainActivity : Activity() {
         root.addView(switchRow("Auto-space after suggestion", "Add a space after tapping a word, next-word or emoji suggestion", KeyboardPrefs.autoSpaceAfterSuggestion(this)) {
             KeyboardPrefs.setAutoSpaceAfterSuggestion(this, it)
         })
-        root.addView(infoCard("Language-aware next word", "Ana predicts locally from the selected keyboard language first, then blends in your own local word-to-word learning for that language."))
+        root.addView(infoCard("Language-aware next word", "Ana combines enabled local dictionaries with recent language context and learned word-to-word patterns. Layout and translation target remain separate controls."))
 
         root.addView(section("Swipe typing"))
-        root.addView(infoCard("Paused for stability", "Swipe typing is temporarily disabled. Ana now treats finger movement during fast typing as normal typing only while we prioritise zero-lag typing."))
+        root.addView(switchRow("Swipe typing", "Optional. Slide through letters to enter a word. Off by default; overlapping thumb taps always stay ordinary typing.", KeyboardPrefs.glideTypingEnabled(this)) {
+            KeyboardPrefs.setGlideTypingEnabled(this, it)
+        })
+        root.addView(switchRow("Swipe trail", "Draw a fading trail while swipe typing is enabled", KeyboardPrefs.glideTrailEnabled(this)) {
+            KeyboardPrefs.setGlideTrailEnabled(this, it)
+        })
+        root.addView(infoCard("Cursor and word deletion", "Hold Space briefly and slide to move the cursor. Drag left from Backspace to select whole words; release to delete. Move back toward Backspace to reduce the selection."))
     }
 
     private fun renderRichInput() {

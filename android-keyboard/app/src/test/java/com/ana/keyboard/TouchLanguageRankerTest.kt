@@ -23,3 +23,4 @@ class TouchLanguageRankerTest {
         assertEquals("g", TouchLanguageRanker.choose(candidates, "ri", "EN", prefixes))
     }
 }
+

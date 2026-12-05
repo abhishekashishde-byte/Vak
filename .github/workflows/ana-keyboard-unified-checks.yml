@@ -30,6 +30,14 @@ jobs:
         run: |
           mkdir -p android-keyboard/app/src/main/res/drawable-nodpi
           base64 --decode android-keyboard/app/icon/ana_keyboard_icon.b64 > android-keyboard/app/src/main/res/drawable-nodpi/ana_keyboard_icon.png
+      - name: Prepare offline dictionaries
+        run: |
+          set -euo pipefail
+          mkdir -p android-keyboard/app/src/main/assets
+          curl -fsSL https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/en/en_50k.txt -o /tmp/ana-en.txt
+          curl -fsSL https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/de/de_50k.txt -o /tmp/ana-de.txt
+          head -n 30000 /tmp/ana-en.txt > android-keyboard/app/src/main/assets/en_freq.txt
+          head -n 30000 /tmp/ana-de.txt > android-keyboard/app/src/main/assets/de_freq.txt
       - name: Run existing and foundation unit tests
         working-directory: android-keyboard
         run: gradle :app:testDebugUnitTest :app:assembleDebugAndroidTest --stacktrace
@@ -46,7 +54,20 @@ jobs:
           profile: pixel_6
           disable-animations: true
           working-directory: android-keyboard
-          script: gradle :app:connectedDebugAndroidTest --stacktrace
+          script: |
+            gradle :app:connectedDebugAndroidTest --stacktrace
+            adb logcat -d -s AnaTypingBenchmark:I
+      - name: Summarize actual test execution
+        if: always()
+        run: |
+          python3 - <<'PYTEST'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          for base in [Path('android-keyboard/app/build/test-results'), Path('android-keyboard/app/build/outputs/androidTest-results')]:
+              for report in sorted(base.rglob('TEST-*.xml')):
+                  suite = ET.parse(report).getroot()
+                  print(suite.attrib)
+          PYTEST
       - name: Keep verification reports
         if: always()
         uses: actions/upload-artifact@v4

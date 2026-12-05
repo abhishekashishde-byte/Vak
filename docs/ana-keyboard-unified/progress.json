@@ -42,7 +42,7 @@
     {
       "number": 2,
       "title": "Typing engine and gestures",
-      "status": "in_progress",
+      "status": "awaiting_ci",
       "acceptance": [
         "Fast two-thumb taps with no dropped/reordered characters, adaptive decoding and measured latency",
         "Apostrophe/transposition correction, conservative autocorrect, three-slot local predictions",
@@ -50,8 +50,21 @@
         "Spacebar cursor scrubbing, Backspace word-selection drag and deletion",
         "Stable optional glide with smooth trail, intentional-trigger threshold and accurate decoding; retain off by default"
       ],
-      "validation": [],
-      "blocking_reason": null
+      "validation": [
+        {
+          "type": "local static checks",
+          "checks": [
+            "Workflow YAML parsed",
+            "Android XML parsed"
+          ],
+          "conclusion": "success"
+        }
+      ],
+      "blocking_reason": null,
+      "notes": [
+        "Touch-event and software-draw benchmarks run on the emulator; physical device touch-to-present latency is not claimed.",
+        "Fixes pointer-ID reuse by retaining completed presses independently of active pointer IDs."
+      ]
     },
     {
       "number": 3,

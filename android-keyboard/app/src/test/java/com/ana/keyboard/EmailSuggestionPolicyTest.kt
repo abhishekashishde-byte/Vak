@@ -33,3 +33,4 @@ class EmailSuggestionPolicyTest {
         assertEquals("person@example.com", EmailSuggestionPolicy.emailAtCursor("Send to person@example.com"))
     }
 }
+

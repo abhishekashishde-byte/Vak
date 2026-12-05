@@ -26,3 +26,4 @@ class VoiceDictationPolicyTest {
         assertTrue(VoiceDictationPolicy.shouldRecycleRecognizer(SpeechRecognizer.ERROR_CLIENT))
     }
 }
+

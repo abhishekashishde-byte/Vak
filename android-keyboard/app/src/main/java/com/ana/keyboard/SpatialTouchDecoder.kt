@@ -95,3 +95,4 @@ object SpatialTouchDecoder {
         }
     }
 }
+

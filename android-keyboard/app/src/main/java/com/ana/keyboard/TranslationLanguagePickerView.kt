@@ -140,3 +140,4 @@ class TranslationLanguagePickerView(context: Context) : LinearLayout(context) {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }
+

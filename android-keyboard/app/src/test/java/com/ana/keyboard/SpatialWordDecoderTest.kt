@@ -26,3 +26,4 @@ class SpatialWordDecoderTest {
         assertEquals("car", decoder.decode("car".map { tap(it) }).first().text)
     }
 }
+

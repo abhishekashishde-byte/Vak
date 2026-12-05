@@ -2,11 +2,9 @@ package com.ana.keyboard
 
 import android.content.Context
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicLong
 
-/**
- * Local-only correction engine. Heavy dictionary and glide work runs on a worker
- * so a normal key press never waits for spell checking.
- */
+/** Heavy multilingual dictionaries and gesture matching run outside the touch/UI thread. */
 class LocalSuggestionEngine(
     private val context: Context,
     private val onResult: (word: String, suggestions: List<String>, looksLikeTypo: Boolean) -> Unit,
@@ -14,109 +12,134 @@ class LocalSuggestionEngine(
 ) {
     private val offline = OfflineFrequencyLexicon(context.applicationContext)
     private val worker = Executors.newSingleThreadExecutor()
-
+    private val generation = AtomicLong()
+    private val requests = AtomicLong()
     @Volatile private var badge = "EN"
+    @Volatile private var active = emptyList<String>()
+    @Volatile private var inferred = "EN"
     @Volatile private var personalWords = emptySet<String>()
     @Volatile private var learnedCorrections = emptyMap<String, String>()
+    @Volatile private var known = emptyMap<String, Set<String>>()
+
+    init { setLanguage(KeyboardPrefs.inputBadge(context)) }
 
     fun setLanguage(inputBadge: String) {
-        badge = inputBadge.ifBlank { "EN" }
+        val selected = inputBadge.ifBlank { "EN" }
+        val enabled = KeyboardPrefs.enabledTypingBadges(context)
+        if (badge == selected && active == enabled) return
+        badge = selected
+        active = enabled
+        inferred = active.first()
         refreshUserData()
     }
 
+    fun contextBadge(): String = inferred
+    fun isKnownWord(word: String): Boolean = word.lowercase() in personalWords ||
+        active.any { knows(word.lowercase(), it) }
+
+    private fun knows(word: String, language: String): Boolean =
+        word in known[language].orEmpty() || CoreLexicon.isKnownWord(word, language)
+
     fun refreshUserData() {
-        val effectiveBadge = badge.ifBlank { "EN" }
-        personalWords = (
-            KeyboardPrefs.personalDictionary(context, effectiveBadge) +
-            KeyboardPrefs.sharedGlossaryTerms(context, effectiveBadge)
-        ).map { it.lowercase() }.toSet()
-        learnedCorrections = KeyboardPrefs.learnedCorrections(context, effectiveBadge)
-            .mapKeys { it.key.lowercase() }
-            .mapValues { it.value.lowercase() }
-    }
-
-    /** Fast result only: small built-in lexicon + personal learning. Safe on the UI thread. */
-    fun fastResult(word: String): CoreLexicon.Result {
-        val clean = word.trim().lowercase()
-        if (clean in personalWords) return CoreLexicon.Result(emptyList(), false)
-        learnedCorrections[clean]?.let { return CoreLexicon.Result(listOf(it), true) }
-        val result = CoreLexicon.suggestions(clean, badge.ifBlank { "EN" })
-        return result.copy(
-            highConfidenceTypo = TypingQualityPolicy.allowAutomaticCorrection(badge.ifBlank { "EN" }, clean, result.highConfidenceTypo)
-        )
-    }
-
-    fun request(word: String) {
-        val clean = word.trim()
-        if (clean.length < 2) {
-            onResult(clean, emptyList(), false)
-            return
+        val enabled = KeyboardPrefs.enabledTypingBadges(context)
+        active = enabled
+        personalWords = enabled.flatMap {
+            KeyboardPrefs.personalDictionary(context, it) + KeyboardPrefs.sharedGlossaryTerms(context, it)
+        }.map { it.lowercase() }.toSet()
+        val corrections = linkedMapOf<String, String>()
+        enabled.asReversed().forEach { language ->
+            KeyboardPrefs.learnedCorrections(context, language).forEach { (from, to) -> corrections[from.lowercase()] = to.lowercase() }
         }
-        val lower = clean.lowercase()
-        if (lower in personalWords) {
-            onResult(clean, emptyList(), false)
-            return
-        }
-        learnedCorrections[lower]?.let {
-            onResult(clean, listOf(it), true)
-            return
-        }
-
-        val requestBadge = badge.ifBlank { "EN" }
+        learnedCorrections = corrections
+        val token = generation.incrementAndGet()
         worker.execute {
-            val result = offline.suggestions(clean, requestBadge)
-                ?: CoreLexicon.suggestions(clean, requestBadge)
-            val auto = TypingQualityPolicy.allowAutomaticCorrection(requestBadge, clean, result.highConfidenceTypo)
-            if (requestBadge == badge) onResult(clean, result.suggestions, auto)
+            val loaded = enabled.associateWith { offline.knownWords(it) }
+            if (generation.get() == token) known = loaded
+        }
+    }
+
+    /** Constant-time explicit slips only. Never scan dictionaries while committing Space. */
+    fun fastResult(word: String): CoreLexicon.Result {
+        val lower = word.trim().lowercase()
+        if (lower in personalWords) return CoreLexicon.Result(emptyList(), false)
+        learnedCorrections[lower]?.let { return CoreLexicon.Result(listOf(it), true) }
+        val correction = if ("EN" in active) TypingCorrections.replacement(lower) else null
+        return CoreLexicon.Result(listOfNotNull(correction), correction != null &&
+            TypingQualityPolicy.allowAutomaticCorrection(inferred, word, true))
+    }
+
+    fun request(word: String, history: String = "") {
+        val clean = word.trim()
+        val token = requests.incrementAndGet()
+        val version = generation.get()
+        if (clean.length < 2) { onResult(clean, emptyList(), false); return }
+        worker.execute {
+            val order = TypingLanguagePolicy.languageOrder(history, active, ::knows)
+            if (order.isNotEmpty()) inferred = order.first()
+            val lower = clean.lowercase()
+            val fast = fastResult(clean)
+            val result = when {
+                lower in personalWords -> CoreLexicon.Result(emptyList(), false)
+                fast.suggestions.isNotEmpty() -> fast
+                isKnownWord(lower) -> CoreLexicon.Result(emptyList(), false)
+                else -> {
+                    val candidates = order.flatMap { language ->
+                        val options = offline.suggestions(clean, language) ?: CoreLexicon.suggestions(clean, language)
+                        options.suggestions.mapIndexed { rank, option ->
+                            TypingLanguagePolicy.Candidate(option, language, rank, options.highConfidenceTypo && rank == 0)
+                        }
+                    }
+                    val merged = TypingLanguagePolicy.merge(lower, candidates, order)
+                    merged.copy(highConfidenceTypo = TypingQualityPolicy.allowAutomaticCorrection(inferred, clean, merged.highConfidenceTypo))
+                }
+            }
+            if (requests.get() == token && generation.get() == version) onResult(clean, result.suggestions, result.highConfidenceTypo)
         }
     }
 
     fun requestNext(previous: String, history: String = previous) {
         val clean = previous.trim().lowercase()
-        if (clean.length < 2) {
-            onNextResult(clean, emptyList())
-            return
-        }
-        val requestBadge = badge.ifBlank { "EN" }
+        val token = requests.incrementAndGet()
+        val version = generation.get()
+        if (clean.length < 2) { onNextResult(clean, emptyList()); return }
         worker.execute {
-            val recent = Regex("[\\\\p{L}']+").findAll(history.lowercase())
-                .map { it.value }.toList().takeLast(3)
+            val order = TypingLanguagePolicy.languageOrder(history, active, ::knows)
+            if (order.isNotEmpty()) inferred = order.first()
+            val recent = Regex("[\\p{L}']+").findAll(history.lowercase()).map { it.value }.toList().takeLast(3)
             val phraseKey = recent.takeLast(2).joinToString(" ")
-            val phraseLearned = if (recent.size >= 2)
-                KeyboardPrefs.nextWordSuggestions(context, phraseKey, requestBadge, 3)
-            else emptyList()
-            val learned = KeyboardPrefs.nextWordSuggestions(context, clean, requestBadge, 3)
-            val builtIn = CoreLexicon.nextWordsContext(history, requestBadge, 3)
-            val combined = (phraseLearned + builtIn + learned)
-                .distinctBy { it.lowercase() }
-                .take(3)
-            if (requestBadge == badge) onNextResult(clean, combined)
+            val combined = order.flatMap { language ->
+                val phrase = if (recent.size >= 2) KeyboardPrefs.nextWordSuggestions(context, phraseKey, language, 3) else emptyList()
+                phrase + CoreLexicon.nextWordsContext(history, language, 3) + KeyboardPrefs.nextWordSuggestions(context, clean, language, 3)
+            }.distinctBy { it.lowercase() }.take(3)
+            if (requests.get() == token && generation.get() == version) onNextResult(clean, combined)
         }
     }
 
     fun learnTransition(previous: String, next: String) {
         val from = previous.trim().lowercase()
         val to = next.trim().lowercase()
-        val requestBadge = badge.ifBlank { "EN" }
         if (from.length < 2 || to.length < 2 || from == to) return
-        worker.execute { KeyboardPrefs.learnNextWord(context, from, to, requestBadge) }
+        worker.execute {
+            if (!KeyboardPrefs.incognitoEnabled(context) && !KeyboardPrivacySession.protectedInput) {
+                val order = TypingLanguagePolicy.languageOrder("$from $to", active, ::knows)
+                KeyboardPrefs.learnNextWord(context, from, to, order.firstOrNull() ?: badge)
+            }
+        }
     }
 
     fun decodeGlideAsync(trace: AnaKeyboardView.GlideTrace, onDecoded: (String?) -> Unit) {
-        val requestBadge = badge.ifBlank { "EN" }
-        val raw = trace.sequence.trim().lowercase()
-        learnedCorrections[raw]?.let {
-            onDecoded(it)
-            return
-        }
+        val version = generation.get()
+        val preferred = (listOf(inferred) + active).distinct()
         worker.execute {
-            val decoded = offline.decodeGlide(trace, requestBadge)
-                ?: CoreLexicon.decodeGlide(raw, requestBadge)
-            if (requestBadge == badge) onDecoded(decoded)
+            val candidates = preferred.mapIndexedNotNull { index, language ->
+                val word = offline.decodeGlide(trace, language) ?: CoreLexicon.decodeGlide(trace.sequence, language)
+                word?.let { it to (GlideShapeMatcher.score(trace, it) + index * 0.003) }
+            } + personalWords.map { it to GlideShapeMatcher.score(trace, it) }
+            val best = candidates.minByOrNull { it.second }
+            val decoded = best?.takeIf { it.second <= 0.23 }?.first
+            if (generation.get() == version) onDecoded(decoded)
         }
     }
 
-    fun close() {
-        worker.shutdownNow()
-    }
+    fun close() { worker.shutdownNow() }
 }

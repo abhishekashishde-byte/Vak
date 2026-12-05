@@ -41,3 +41,4 @@ class CoreLexiconPredictionTest {
         assertEquals("👍", CoreLexicon.emojiForWord("badiya", "HIN"))
     }
 }
+

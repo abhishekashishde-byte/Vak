@@ -239,6 +239,17 @@ object KeyboardPrefs {
         return next
     }
     fun inputBadge(context: Context): String = inputLanguages.firstOrNull { it.first == inputLanguage(context) }?.second ?: "EN"
+    fun enabledTypingBadges(context: Context): List<String> = TypingLanguagePolicy.active(inputBadge(context),
+        prefs(context).getStringSet("simultaneous_typing_languages", TypingLanguagePolicy.supported.toSet()).orEmpty())
+
+    fun setTypingLanguageEnabled(context: Context, badge: String, enabled: Boolean) {
+        if (badge !in TypingLanguagePolicy.supported) return
+        val selected = enabledTypingBadges(context).toMutableSet()
+        if (enabled) selected.add(badge) else selected.remove(badge)
+        if (selected.isEmpty()) selected.add(inputBadge(context))
+        prefs(context).edit().putStringSet("simultaneous_typing_languages", selected).apply()
+    }
+
     fun inputDisplayBadge(context: Context): String = if (inputBadge(context) == "HIN") "IN" else inputBadge(context)
 
     fun numberRowEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_NUMBER_ROW, true)
@@ -359,10 +370,10 @@ object KeyboardPrefs {
         return next
     }
 
-    fun glideTypingEnabled(context: Context): Boolean = false // Temporarily paused: typing stability takes priority.
+    fun glideTypingEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_GLIDE_TYPING, false)
     fun setGlideTypingEnabled(context: Context, enabled: Boolean) = prefs(context).edit().putBoolean(KEY_GLIDE_TYPING, enabled).apply()
 
-    fun glideTrailEnabled(context: Context): Boolean = false // Glide is temporarily paused.
+    fun glideTrailEnabled(context: Context): Boolean = glideTypingEnabled(context) && prefs(context).getBoolean(KEY_GLIDE_TRAIL, true)
     fun setGlideTrailEnabled(context: Context, enabled: Boolean) = prefs(context).edit().putBoolean(KEY_GLIDE_TRAIL, enabled).apply()
 
     fun voiceTypingEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_VOICE_TYPING, true)

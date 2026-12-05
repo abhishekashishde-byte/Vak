@@ -113,3 +113,4 @@ class GifContentProvider : ContentProvider() {
         super.shutdown()
     }
 }
+

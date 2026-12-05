@@ -19,6 +19,9 @@ class OfflineFrequencyLexicon(private val context: Context) {
 
     private val dictionaries = mutableMapOf<String, Dictionary?>()
 
+    /** Call on the suggestion worker; dictionary loading never belongs on the touch thread. */
+    fun knownWords(badge: String): Set<String> = dictionary(badge)?.exactFrequency?.keys.orEmpty().toSet()
+
     fun suggestions(input: String, badge: String, max: Int = 5): CoreLexicon.Result? {
         val clean = normalize(input)
         if (clean.length < 2) return CoreLexicon.Result(emptyList(), false)
@@ -206,7 +209,7 @@ class OfflineFrequencyLexicon(private val context: Context) {
 
     private fun normalize(value: String): String = value
         .lowercase()
-        .filter { it in 'a'..'z' || it in 'ä'..'ü' || it == 'ß' }
+        .replace('’', '\'').filter { it.isLetter() || it == '\'' }
 
     private fun collapse(value: String): String {
         if (value.isEmpty()) return value
@@ -304,3 +307,4 @@ class OfflineFrequencyLexicon(private val context: Context) {
         }
     }
 }
+

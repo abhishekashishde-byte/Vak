@@ -103,3 +103,4 @@ class EmojiPanelView(context: Context) : LinearLayout(context) {
         setOnClickListener { onClick() }
     }
 }
+

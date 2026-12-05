@@ -77,6 +77,7 @@ object CoreLexicon {
         else -> english
     }
     fun decodingWords(badge: String): List<String> = listFor(badge)
+    fun isKnownWord(word: String, badge: String): Boolean = normalize(word) in listFor(badge)
 
     private val englishNext = mapOf(
         "thank" to listOf("you", "you!", "you."),
@@ -170,6 +171,7 @@ object CoreLexicon {
     fun suggestions(input: String, badge: String, max: Int = 5): Result {
         val clean = normalize(input)
         if (clean.length < 2) return Result(emptyList(), false)
+        if (badge == "EN") TypingCorrections.replacement(clean)?.let { return Result(listOf(it), true) }
         val list = listFor(badge)
         if (list.any { it == clean }) return Result(emptyList(), false)
 
@@ -285,7 +287,7 @@ object CoreLexicon {
         return match.word.takeIf { match.distance <= limit }
     }
 
-    private fun normalize(value: String): String = value.lowercase().filter { it in 'a'..'z' || it in 'ä'..'ü' || it == 'ß' }
+    private fun normalize(value: String): String = value.lowercase().replace('’', '\'').filter { it.isLetter() || it == '\'' }
 
     private fun damerauLevenshtein(a: String, b: String, cutoff: Int): Int {
         if (a == b) return 0
@@ -318,3 +320,4 @@ object CoreLexicon {
         return prev[b.length]
     }
 }
+

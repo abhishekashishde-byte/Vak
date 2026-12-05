@@ -40,3 +40,4 @@ This is a typing-quality MVP, not a full Gboard replacement yet. It does not yet
 
 ## v0.12 typing engine
 Ana v0.12 adds spatial no-drop tap decoding, ordered multi-touch input, composing text, hot-path performance isolation, adaptive touch learning, and restore-safe learned corrections.
+

@@ -43,6 +43,9 @@ class AnaKeyboardView @JvmOverloads constructor(
         fun onGlide(trace: GlideTrace)
         fun onPressFeedback(view: View)
         fun onReplaceLastKey(text: String) {}
+        fun onDeleteGestureStart(): Boolean = false
+        fun onDeleteGestureSelection(words: Int) {}
+        fun onDeleteGestureFinish(commit: Boolean) {}
     }
 
     data class KeySpec(
@@ -86,6 +89,8 @@ class AnaKeyboardView @JvmOverloads constructor(
     private var keyPressAnimation = KeyboardPrefs.keyPressAnimation(context)
     private var pressVisual = 0f
     private var pressAnimator: ValueAnimator? = null
+    private var deleteGestureActive = false
+    private var deleteGestureWords = 0
     private var spaceCursorMoved = false
     private var spaceCursorAnchorX = 0f
 
@@ -104,7 +109,7 @@ class AnaKeyboardView @JvmOverloads constructor(
     // when earlier taps have completed. This prevents dropped or reordered
     // letters even when two thumbs lift in the opposite order.
     private val pointerPresses = mutableMapOf<Int, PointerPress>()
-    private val pointerOrder = mutableListOf<Int>()
+    private val pointerOrder = java.util.ArrayDeque<PointerPress>()
     private var gesturePointerId = MotionEvent.INVALID_POINTER_ID
     private var multiTouchTyping = false
     private var spatialGeometry = emptyList<SpatialTouchDecoder.KeyGeometry>()
@@ -800,8 +805,8 @@ class AnaKeyboardView @JvmOverloads constructor(
         val elapsed = event.eventTime - downAt
         val distance = hypot(event.x - downX, event.y - downY)
         val threshold = max(dp(42f), touchSlop * 4f)
-        val enoughLetters = potentialGlideLetters.size >= 3 || (potentialGlideLetters.size >= 2 && distance >= dp(68f))
-        if (elapsed < 110L || distance < threshold || !enoughLetters) return
+        if (distance < threshold || !GlideIntentPolicy.shouldStart(elapsed, distance / resources.displayMetrics.density,
+                potentialGlideLetters.size, multiTouchTyping)) return
 
         gliding = true
         repeatHandler.removeCallbacks(repeatBackspace)
@@ -809,19 +814,16 @@ class AnaKeyboardView @JvmOverloads constructor(
         alternatePopup = null
         glideLetters.clear()
         glideLetters.addAll(potentialGlideLetters)
-        glidePoints.clear()
-        glidePoints += downX to downY
-        glidePoints += event.x to event.y
+        if (glidePoints.isEmpty()) glidePoints += downX to downY
         invalidate()
     }
 
     private fun buildGlideTrace(sequence: String): GlideTrace {
         val safeWidth = width.coerceAtLeast(1).toFloat()
         val safeHeight = height.coerceAtLeast(1).toFloat()
-        val points = glidePoints
-            .filterIndexed { index, _ -> index == 0 || index == glidePoints.lastIndex || index % 2 == 0 }
-            .take(64)
-            .map { GlidePoint(it.first / safeWidth, it.second / safeHeight) }
+        val sampled = if (glidePoints.size <= 64) glidePoints.toList() else
+            (0 until 64).map { glidePoints[it * glidePoints.lastIndex / 63] }
+        val points = sampled.map { GlidePoint(it.first / safeWidth, it.second / safeHeight) }
         val centers = placed
             .filter { it.key.letter }
             .associate { item ->
@@ -851,6 +853,9 @@ class AnaKeyboardView @JvmOverloads constructor(
     }
 
     private fun clearPressState() {
+        if (deleteGestureActive) listener?.onDeleteGestureFinish(false)
+        deleteGestureActive = false
+        deleteGestureWords = 0
         repeatHandler.removeCallbacks(repeatBackspace)
         pressAnimator?.cancel()
         pressVisual = 0f
@@ -882,8 +887,9 @@ class AnaKeyboardView @JvmOverloads constructor(
         val top = candidates.firstOrNull() ?: return null
         val item = spaceIntent ?: placed.firstOrNull { it.key.code == top.code } ?: return null
 
-        pointerPresses[pointerId] = PointerPress(item, x, y, candidates)
-        pointerOrder += pointerId
+        val press = PointerPress(item, x, y, candidates, downAt = event.eventTime)
+        pointerPresses[pointerId] = press
+        pointerOrder.addLast(press)
         listener?.onPressFeedback(this)
 
         if (pointerPresses.size == 1) {
@@ -891,7 +897,7 @@ class AnaKeyboardView @JvmOverloads constructor(
             multiTouchTyping = false
             downX = x
             downY = y
-            downAt = SystemClock.uptimeMillis()
+            downAt = event.eventTime
             active = item
             startPressVisual()
             alternatePopup = null
@@ -903,12 +909,17 @@ class AnaKeyboardView @JvmOverloads constructor(
             spaceCursorMoved = false
             spaceCursorAnchorX = x
 
-            if (item.key.letter && KeyboardPrefs.glideTypingEnabled(context) && !symbols) appendPotentialGlide(item)
+            if (item.key.letter && KeyboardPrefs.glideTypingEnabled(context) && !symbols) {
+                appendPotentialGlide(item)
+                glidePoints += x to y
+            }
             if (item.key.code == "BACKSPACE") repeatHandler.postDelayed(repeatBackspace, 370)
             else scheduleLongPress(item)
         } else {
             // Once fingers overlap, this sequence is fast typing. Do not let
             // long-press, glide, backspace-repeat, or space-drag state steal a tap.
+            if (deleteGestureActive) listener?.onDeleteGestureFinish(false)
+            deleteGestureActive = false
             multiTouchTyping = true
             repeatHandler.removeCallbacks(repeatBackspace)
             longPressHandler.removeCallbacks(showAlternates)
@@ -928,30 +939,19 @@ class AnaKeyboardView @JvmOverloads constructor(
 
     private fun flushCompletedTypingPointers() {
         while (pointerOrder.isNotEmpty()) {
-            val pointerId = pointerOrder.first()
-            val press = pointerPresses[pointerId]
-            if (press == null) {
-                pointerOrder.removeAt(0)
-                continue
-            }
+            val press = pointerOrder.peekFirst()
             if (!press.completed) return
-
             if (press.item.key.code.length == 1) listener?.onKeyCandidates(press.candidates)
             else listener?.onKey(press.item.key.code)
-            recordSuccessfulTouch(
-                press.item,
-                press.downX,
-                press.downY,
-                press.upX,
-                press.upY
-            )
-            pointerOrder.removeAt(0)
-            pointerPresses.remove(pointerId)
+            recordSuccessfulTouch(press.item, press.downX, press.downY, press.upX, press.upY)
+            pointerOrder.removeFirst()
         }
     }
 
     private fun completeTypingPointer(pointerId: Int, upX: Float, upY: Float) {
-        val press = pointerPresses[pointerId] ?: return
+        // Android may reuse this ID before an earlier finger is released. Keep
+        // completed presses in their own ordered queue, independent of active IDs.
+        val press = pointerPresses.remove(pointerId) ?: return
         press.completed = true
         press.upX = upX
         press.upY = upY
@@ -979,6 +979,23 @@ class AnaKeyboardView @JvmOverloads constructor(
                 if (pointerIndex < 0) return true
                 val x = event.getX(pointerIndex)
                 val y = event.getY(pointerIndex)
+
+                if (active?.key?.code == "BACKSPACE" && !backspaceRepeated) {
+                    val left = downX - x
+                    if (!deleteGestureActive && left >= dp(20f) && abs(y - downY) < dp(45f)) {
+                        deleteGestureActive = listener?.onDeleteGestureStart() == true
+                        if (deleteGestureActive) repeatHandler.removeCallbacks(repeatBackspace)
+                    }
+                    if (deleteGestureActive) {
+                        val words = if (left < dp(12f)) 0 else (1 + ((left - dp(20f)) / dp(36f)).toInt()).coerceIn(1, 40)
+                        if (words != deleteGestureWords) {
+                            deleteGestureWords = words
+                            listener?.onDeleteGestureSelection(words)
+                        }
+                        invalidate()
+                        return true
+                    }
+                }
 
                 if (active?.key?.code == "SPACE") {
                     // A normal Space tap may drift a little. Cursor mode starts only
@@ -1014,6 +1031,7 @@ class AnaKeyboardView @JvmOverloads constructor(
 
                 if (active?.key?.letter == true && KeyboardPrefs.glideTypingEnabled(context) && !symbols) {
                     appendPotentialGlide(glideKeyAt(x, y))
+                    appendGlide(glideKeyAt(x, y), x, y)
                     startGlideIfIntentional(event)
                 }
 
@@ -1050,6 +1068,15 @@ class AnaKeyboardView @JvmOverloads constructor(
 
                 repeatHandler.removeCallbacks(repeatBackspace)
                 longPressHandler.removeCallbacks(showAlternates)
+
+                if (deleteGestureActive) {
+                    listener?.onDeleteGestureFinish(true)
+                    deleteGestureActive = false
+                    performClick()
+                    clearPressState()
+                    invalidate()
+                    return true
+                }
 
                 if (gliding) {
                     appendGlide(glideKeyAt(upX, upY), upX, upY)

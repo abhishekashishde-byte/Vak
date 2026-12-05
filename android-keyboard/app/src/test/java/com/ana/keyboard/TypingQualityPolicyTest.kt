@@ -21,3 +21,4 @@ class TypingQualityPolicyTest {
         assertFalse(TypingQualityPolicy.allowAutomaticCorrection("EN", "AnaTerm", false))
     }
 }
+

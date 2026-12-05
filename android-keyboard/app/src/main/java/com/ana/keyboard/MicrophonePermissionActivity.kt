@@ -24,3 +24,4 @@ class MicrophonePermissionActivity : Activity() {
         private const val REQUEST_MIC = 71
     }
 }
+

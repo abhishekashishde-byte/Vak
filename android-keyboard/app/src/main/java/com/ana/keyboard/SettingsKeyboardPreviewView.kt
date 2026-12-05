@@ -187,3 +187,4 @@ class SettingsKeyboardPreviewView(context: Context) : LinearLayout(context), Ana
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }
+

@@ -35,3 +35,4 @@ class PrivacyShieldTest {
         assertEquals(0, masked.count)
     }
 }
+

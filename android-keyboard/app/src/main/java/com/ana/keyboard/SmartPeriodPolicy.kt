@@ -18,3 +18,4 @@ object SmartPeriodPolicy {
         return false
     }
 }
+

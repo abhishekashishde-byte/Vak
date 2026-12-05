@@ -18,18 +18,25 @@ object TouchLanguageRanker {
         "ss","tt","ll","mm","ei","eu","äu","sp","tr","fr","pr","gr","kl"
     )
 
+    private val multilingualBigrams = englishBigrams + germanBigrams
+
     fun choose(
         candidates: List<SpatialTouchDecoder.Candidate>,
         currentPrefix: String,
         languageBadge: String,
-        knownPrefixes: Set<String>
+        knownPrefixes: Set<String>,
+        enabledBadges: List<String> = listOf(languageBadge)
     ): String? {
         val top = candidates.firstOrNull() ?: return null
         if (!top.letter || top.code.length != 1 || candidates.size == 1) return top.code
 
         val prefix = currentPrefix.lowercase().takeLast(20)
         val last = prefix.lastOrNull()
-        val bigrams = if (languageBadge == "DE") germanBigrams else englishBigrams
+        val bigrams = when {
+            "DE" in enabledBadges && enabledBadges.any { it != "DE" } -> multilingualBigrams
+            "DE" in enabledBadges -> germanBigrams
+            else -> englishBigrams
+        }
 
         var bestCode = top.code
         var bestScore = top.probability
@@ -62,3 +69,4 @@ object TouchLanguageRanker {
         return result
     }
 }
+

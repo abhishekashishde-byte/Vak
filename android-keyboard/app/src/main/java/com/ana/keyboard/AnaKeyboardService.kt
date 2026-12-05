@@ -124,6 +124,8 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     private var cachedHapticStrengthMs = 6
     private var cachedSoundEnabled = true
     private var cachedInputBadge = "EN"
+    private var cachedTypingBadges = listOf("EN", "DE", "HIN")
+    private var wordDelete: WordDeleteController? = null
     private var cachedPersonalWords: Set<String> = emptySet()
     private var cachedLearnedCorrections: Map<String, String> = emptyMap()
     private var cachedKnownPrefixes: Set<String> = emptySet()
@@ -259,7 +261,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
             if (CoreLexicon.nextWordsContext(history, cachedInputBadge).isNotEmpty()) {
                 suggestionEngine.requestNext(word, history)
             } else {
-                suggestionEngine.request(word)
+                suggestionEngine.request(word, history)
             }
             return@Runnable
         }
@@ -280,18 +282,21 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         cachedHapticEnabled = KeyboardPrefs.hapticEnabled(this)
         cachedHapticStrengthMs = KeyboardPrefs.hapticStrengthMs(this)
         cachedSoundEnabled = KeyboardPrefs.soundEnabled(this)
-        val previousBadge = cachedInputBadge
+        val previousLanguages = cachedTypingBadges
         cachedInputBadge = KeyboardPrefs.inputBadge(this)
-        if (previousBadge != cachedInputBadge) {
-            spatialWordDecoder = SpatialWordDecoder(CoreLexicon.decodingWords(cachedInputBadge))
+        cachedTypingBadges = KeyboardPrefs.enabledTypingBadges(this)
+        if (previousLanguages != cachedTypingBadges) {
+            spatialWordDecoder = SpatialWordDecoder(cachedTypingBadges.flatMap { CoreLexicon.decodingWords(it) }.distinct())
             spatialTapCount = 0
         }
-        cachedPersonalWords = KeyboardPrefs.personalDictionary(this, cachedInputBadge)
+        cachedPersonalWords = cachedTypingBadges.flatMap { KeyboardPrefs.personalDictionary(this, it) }
             .map { it.lowercase() }.toSet()
-        cachedLearnedCorrections = KeyboardPrefs.learnedCorrections(this, cachedInputBadge)
-        cachedKnownPrefixes = TouchLanguageRanker.buildPrefixSet(
-            cachedPersonalWords + cachedLearnedCorrections.keys + cachedLearnedCorrections.values
-        )
+        cachedLearnedCorrections = buildMap {
+            cachedTypingBadges.asReversed().forEach { language -> putAll(KeyboardPrefs.learnedCorrections(this@AnaKeyboardService, language)) }
+        }
+        cachedKnownPrefixes = TouchLanguageRanker.buildPrefixSet(cachedPersonalWords +
+            cachedLearnedCorrections.keys + cachedLearnedCorrections.values +
+            cachedTypingBadges.flatMap { CoreLexicon.decodingWords(it) })
     }
 
     private fun scheduleTypingIdleUpdate(letter: Boolean, punctuation: Boolean) {
@@ -590,6 +595,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
+        wordDelete = null
         KeyboardPrivacySession.protectedInput = isSensitiveField()
         capsLock = false
         lastSpaceTap = 0L
@@ -835,8 +841,9 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         val chosen = TouchLanguageRanker.choose(
             candidates = candidates,
             currentPrefix = prefix,
-            languageBadge = cachedInputBadge,
-            knownPrefixes = cachedKnownPrefixes
+            languageBadge = suggestionEngine.contextBadge(),
+            knownPrefixes = cachedKnownPrefixes,
+            enabledBadges = cachedTypingBadges
         ) ?: return
         if (!isSensitiveField() && !KeyboardPrefs.incognitoEnabled(this) &&
             chosen.length == 1 && chosen[0].isLetter()) {
@@ -853,6 +860,34 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         connection.deleteSurroundingText(1, 0)
         connection.commitText(text, 1)
         scheduleTypingIdleUpdate(text.any { it.isLetter() }, text in setOf(",", ".", "?", "!", ":", ";"))
+    }
+
+    override fun onDeleteGestureStart(): Boolean {
+        if (isSensitiveField()) return false
+        val connection = currentInputConnection ?: return false
+        finishLocalComposition(connection)
+        resetSpatialWord()
+        smartSentenceToken++
+        mainHandler.removeCallbacks(smartSentenceRunnable)
+        pendingDelimitedWord = null
+        lastAutoCorrection = null
+        wordDelete = WordDeleteController.begin(connection)
+        clearSuggestions()
+        return wordDelete != null
+    }
+
+    override fun onDeleteGestureSelection(words: Int) {
+        val selection = wordDelete ?: return
+        if (selection.connection === currentInputConnection && !isSensitiveField()) selection.selectWords(words)
+    }
+
+    override fun onDeleteGestureFinish(commit: Boolean) {
+        val selection = wordDelete ?: return
+        wordDelete = null
+        if (selection.connection !== currentInputConnection) return
+        selection.finish(commit && !isSensitiveField())
+        refreshShiftFromEditor()
+        requestSuggestionsSoon()
     }
 
     override fun onGlide(trace: AnaKeyboardView.GlideTrace) {
@@ -967,7 +1002,11 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
                 if (backspaceLocalComposition(connection)) return
                 val selected = connection.getSelectedText(0)?.toString().orEmpty()
                 if (selected.isNotEmpty()) connection.commitText("", 1)
-                else connection.deleteSurroundingText(1, 0)
+                else if (!connection.deleteSurroundingTextInCodePoints(1, 0)) {
+                    val previous = connection.getTextBeforeCursor(2, 0)?.toString().orEmpty()
+                    val count = if (previous.isEmpty()) 0 else Character.charCount(previous.codePointBefore(previous.length))
+                    if (count > 0) connection.deleteSurroundingText(count, 0)
+                }
                 refreshShiftFromEditor()
                 showTypedWordCandidate()
                 requestSuggestionsSoon()
@@ -1411,7 +1450,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     }
 
     private fun handleSuggestionResult(word: String, suggestions: List<String>, looksLikeTypo: Boolean) {
-        if (currentEmailPrefix() != null) return
+        if (isSensitiveField() || KeyboardPrefs.incognitoEnabled(this) || currentEmailPrefix() != null) return
         val delimited = pendingDelimitedWord
         if (delimited != null && delimited.equals(word, ignoreCase = true) && looksLikeTypo) {
             val correction = suggestions.firstOrNull()
@@ -1435,7 +1474,8 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         lastLooksLikeTypo = looksLikeTypo
         bestCorrection = clean.firstOrNull()
 
-        val emoji = CoreLexicon.emojiForWord(word, cachedInputBadge)
+        val emoji = (listOf(suggestionEngine.contextBadge()) + cachedTypingBadges).distinct()
+            .firstNotNullOfOrNull { CoreLexicon.emojiForWord(word, it) }
         val entries = mutableListOf(SuggestionEntry(word, word, SuggestionKind.WORD))
         clean.take(if (emoji != null) 1 else 2).forEach { entries += SuggestionEntry(it, it, SuggestionKind.WORD) }
         if (emoji != null && entries.size < 3) entries += SuggestionEntry(emoji, emoji, SuggestionKind.EMOJI)
@@ -1606,17 +1646,13 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     }
 
     private fun immediateCorrection(word: String): String? {
-        if (!cachedAutoCorrectionEnabled) return null
-        if (word.length < 3) return null
-        if (word.firstOrNull()?.isUpperCase() == true) return null
-
+        if (!cachedAutoCorrectionEnabled || isSensitiveField() || KeyboardPrefs.incognitoEnabled(this) || isEmailField()) return null
+        if (word.length < 3 || word.firstOrNull()?.isUpperCase() == true || word.lowercase() in cachedPersonalWords) return null
         cachedLearnedCorrections[word.lowercase()]?.let { return it }
+        val fast = suggestionEngine.fastResult(word)
+        if (fast.highConfidenceTypo) return fast.suggestions.firstOrNull()
+        if (suggestionEngine.isKnownWord(word)) return null
         spatialWordCorrection(word)?.let { return it }
-        if (word.lowercase() in cachedPersonalWords) return null
-
-        // Never run dictionary ranking synchronously on Space. If the current
-        // suggestion result is ready, use it; otherwise the existing async
-        // delimited-word path can correct just after the space is committed.
         if (lastLooksLikeTypo && lastSuggestedWord == word) {
             bestCorrection?.takeIf { !it.equals(word, ignoreCase = true) }?.let { return it }
         }
@@ -1672,7 +1708,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
             if (!corrected && !wordBeforeSpace.isNullOrBlank() && cachedAutoCorrectionEnabled) {
                 pendingDelimitedWord = wordBeforeSpace
                 suggestionEngine.setLanguage(cachedInputBadge)
-                suggestionEngine.request(wordBeforeSpace)
+                suggestionEngine.request(wordBeforeSpace, connection.getTextBeforeCursor(220, 0)?.toString().orEmpty())
             } else {
                 pendingDelimitedWord = null
             }
