@@ -5,8 +5,12 @@
   "base_commit": "4956bd51a7c13fd3bc48f322eedbb03d1f80a90f",
   "delivery_policy": "One final combined APK only after all six stages pass; no intermediate APK delivery",
   "next_stage": 1,
-  "lease": null,
-  "automation_id": null,
+  "lease": {
+    "owner": "interactive-stage-1",
+    "started_at": "2026-12-05T12:37:31.323Z",
+    "note": "Stage 1 CI and review in progress; wait for this lease to clear before modifying the branch."
+  },
+  "automation_id": "Automation_a8ceadf460c08191900197ae35a6b035",
   "stages": [
     {
       "number": 1,
@@ -20,7 +24,8 @@
         "Existing unit tests and new cipher/privacy tests pass; real Android Keystore/migration tests pass"
       ],
       "validation": [],
-      "blocking_reason": null
+      "blocking_reason": null,
+      "implementation_commit": "d80eac3553174203ccd412b8023e74639aa55b28"
     },
     {
       "number": 2,
