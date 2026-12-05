@@ -17,10 +17,11 @@ internal object LocalWriterNative {
  * A native crash or memory failure cannot erase data or crash the keyboard process. */
 class LocalWriterService : Service() {
     private val worker = Executors.newSingleThreadExecutor()
-    private var running = false
+    @Volatile private var running = false
+    @Volatile private var requestCancelled = false
     private val incoming = Messenger(object : Handler(Looper.getMainLooper()) {
         override fun handleMessage(msg: Message) {
-            if (msg.what == CANCEL) { if (LocalWriterNative.available) LocalWriterNative.cancel(); return }
+            if (msg.what == CANCEL) { requestCancelled = true; if (LocalWriterNative.available) LocalWriterNative.cancel(); return }
             if (msg.what != GENERATE) return
             @Suppress("DEPRECATION") val fd = msg.data.getParcelable<ParcelFileDescriptor>("model")
             val reply = msg.replyTo ?: run { fd?.close(); return }
@@ -28,11 +29,12 @@ class LocalWriterService : Service() {
             val prompt = msg.data.getByteArray("prompt") ?: byteArrayOf()
             val budget = msg.data.getInt("budget", 128)
             if (prompt.size !in 1..6000 || budget !in 1..160) { fd.close(); reply(reply, "", "Invalid local request.", 0); return }
-            running = true
+            running = true; requestCancelled = false
             worker.execute {
                 Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
                 val start = SystemClock.elapsedRealtime()
                 try {
+                    check(!requestCancelled) { "Local request cancelled." }
                     check(checkSelfPermission(android.Manifest.permission.INTERNET) == PackageManager.PERMISSION_DENIED) { "Local runtime was not isolated." }
                     check(LocalWriterNative.available) { "Local runtime could not load on this device." }
                     val result = fd.use { LocalWriterNative.generate(it.fd, prompt, budget).toString(Charsets.UTF_8) }
@@ -51,7 +53,7 @@ class LocalWriterService : Service() {
         } }) } catch (_: RemoteException) {}
     }
     override fun onBind(intent: Intent): IBinder = incoming.binder
-    override fun onUnbind(intent: Intent): Boolean { if (LocalWriterNative.available) LocalWriterNative.cancel(); stopSelf(); return false }
+    override fun onUnbind(intent: Intent): Boolean { requestCancelled = true; if (LocalWriterNative.available) LocalWriterNative.cancel(); stopSelf(); return false }
     override fun onDestroy() { if (LocalWriterNative.available) LocalWriterNative.cancel(); worker.shutdownNow(); super.onDestroy() }
     companion object { const val GENERATE = 1; const val CANCEL = 2; const val RESULT = 3 }
 }

@@ -5,6 +5,7 @@
 #include <atomic>
 #include <chrono>
 #include <memory>
+#include <mutex>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -14,6 +15,7 @@
 
 namespace {
 std::atomic<bool> cancelled{false};
+std::mutex inference_mutex;
 using Clock = std::chrono::steady_clock;
 struct Deadline { Clock::time_point end; };
 bool abort_work(void *data) {
@@ -30,6 +32,8 @@ Java_com_ana_keyboard_LocalWriterNative_generate(JNIEnv *env, jobject, jint fd, 
 #ifndef ANA_LLAMA
         throw std::runtime_error("Local writing needs a 64-bit Android device.");
 #else
+        std::unique_lock<std::mutex> lock(inference_mutex, std::try_to_lock);
+        if (!lock.owns_lock()) throw std::runtime_error("Local runtime is finishing a cancelled request; try again.");
         if (fd < 0 || !bytes || budget < 1 || budget > 160) throw std::runtime_error("Invalid local request.");
         const auto size = env->GetArrayLength(bytes);
         if (size < 1 || size > 6000) throw std::runtime_error("Local prompt is too long.");

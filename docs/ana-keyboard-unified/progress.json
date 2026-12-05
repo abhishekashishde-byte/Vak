@@ -8,7 +8,7 @@
   "lease": {
     "owner": "finish-unified-2026-12-05T17:22:27.599Z",
     "started_at": "2026-12-05T17:22:27.599Z",
-    "heartbeat_at": "2026-12-05T17:33:27.409309+00:00",
+    "heartbeat_at": "2026-12-05T17:35:14.427933+00:00",
     "note": "Implementing isolated CPU local-writing runtime and optional pinned model download. All previous acceptance retained. Native/model/full CI validation pending; no APK/version/signing change."
   },
   "automation_id": "Automation_a8ceadf460c08191900197ae35a6b035",
@@ -402,6 +402,14 @@
             "Local grammar/Formal/Casual/Concise rewrite and translation runtime/models are not implemented or validated yet. No universal offline capability or model quality claim is made.",
             "CPU event/draw timings are not physical touch-to-screen presentation latency."
           ]
+        },
+        {
+          "type": "GitHub Actions",
+          "run_id": 47548594042,
+          "job_id": 145762810894,
+          "commit": "6119012c64e2cefa980fea7599e9e88ea7b18740",
+          "conclusion": "failure",
+          "detail": "Runner did not expose sdkmanager on PATH; native toolchain setup failed before any compilation or tests. Add Android command-line-tools setup explicitly; no checks marked passed."
         }
       ],
       "blocking_reason": "Local writing native/model/IME execution is pending CI. Physical-phone microphone/acoustic quality and production on-device speech model/provider download/inference remain unavailable. Stage 5 and stage 6 are incomplete.",

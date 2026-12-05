@@ -2227,6 +2227,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     }
 
     private fun startVoiceTyping() {
+        cancelLocalWriting()
         if (!KeyboardPrefs.voiceTypingEnabled(this)) { showStatus("Voice typing is turned off in settings"); return }
         if (isSensitiveField() || KeyboardPrefs.incognitoEnabled(this)) { showStatus("Voice typing is disabled in this private context"); return }
         if (voiceMode == VoiceMode.EDIT_COMMAND && (KeyboardPrefs.strictOfflineVoice(this) || !isAppAiAllowed())) {
@@ -2509,6 +2510,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     }
 
     private fun runReplyAction() {
+        cancelLocalWriting()
         if (isSensitiveField()) {
             showStatus("Ana AI is disabled in private fields")
             return
