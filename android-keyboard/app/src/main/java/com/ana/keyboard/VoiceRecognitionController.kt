@@ -148,7 +148,7 @@ class VoiceRecognitionController(
     private fun finish(final: String, incomplete: Boolean) {
         if (done) return
         val text = VoiceDictationPolicy.bestText(final, partial)
-        val unconfirmed = incomplete || final.isBlank()
+        val unconfirmed = incomplete || text != final.trim()
         release()
         if (text.isBlank()) events.failed("No speech was understood. Check the spoken language, microphone access and recognition service.")
         else events.result(text, unconfirmed)
