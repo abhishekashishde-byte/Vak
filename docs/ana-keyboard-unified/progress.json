@@ -4,18 +4,18 @@
   "branch": "ana/keyboard-unified-2026-12",
   "base_commit": "4956bd51a7c13fd3bc48f322eedbb03d1f80a90f",
   "delivery_policy": "One final combined APK only after all six stages pass; no intermediate APK delivery",
-  "next_stage": 1,
+  "next_stage": 2,
   "lease": {
-    "owner": "interactive-stage-1",
-    "started_at": "2026-12-05T12:37:31.323Z",
-    "note": "Stage 1 CI and review in progress; wait for this lease to clear before modifying the branch."
+    "owner": "stage-2-typing",
+    "started_at": "2026-12-05T13:16:13.459Z",
+    "note": "Authorized next-stage implementation in progress; wait for lease clearance."
   },
   "automation_id": "Automation_a8ceadf460c08191900197ae35a6b035",
   "stages": [
     {
       "number": 1,
       "title": "Privacy and encrypted storage",
-      "status": "awaiting_ci",
+      "status": "complete",
       "acceptance": [
         "Keystore-backed encrypted learning, emails, addresses, clipboard, glossary and pending sync",
         "Transactional legacy migration without plaintext fallback or erasing recoverable data",
@@ -23,14 +23,26 @@
         "Cloud processing labels remain truthful during long and overlapping requests; voice/sync disclosed",
         "Existing unit tests and new cipher/privacy tests pass; real Android Keystore/migration tests pass"
       ],
-      "validation": [],
+      "validation": [
+        {
+          "type": "GitHub Actions",
+          "run_id": 47520559283,
+          "job_id": 145675751761,
+          "commit": "d80eac3553174203ccd412b8023e74639aa55b28",
+          "conclusion": "success",
+          "checks": [
+            "Existing and foundation unit tests",
+            "API-35 real Android Keystore/migration instrumentation"
+          ]
+        }
+      ],
       "blocking_reason": null,
       "implementation_commit": "d80eac3553174203ccd412b8023e74639aa55b28"
     },
     {
       "number": 2,
       "title": "Typing engine and gestures",
-      "status": "pending",
+      "status": "in_progress",
       "acceptance": [
         "Fast two-thumb taps with no dropped/reordered characters, adaptive decoding and measured latency",
         "Apostrophe/transposition correction, conservative autocorrect, three-slot local predictions",
