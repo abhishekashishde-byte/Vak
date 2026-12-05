@@ -8,7 +8,7 @@
   "lease": {
     "owner": "voice-background-2026-12-05T16:33:44.457Z",
     "started_at": "2026-12-05T16:33:44.457Z",
-    "heartbeat_at": "2026-12-05T16:47:13.153Z",
+    "heartbeat_at": "2026-12-05T16:54:31.409Z",
     "note": "User prioritized poor dictation recognition and requested GIF/video moving backgrounds. Investigate stage-5 voice; add animated-background acceptance without declaring later stages complete."
   },
   "automation_id": "Automation_a8ceadf460c08191900197ae35a6b035",
@@ -332,6 +332,14 @@
             "Android XML parsed",
             "Workflow YAML parsed"
           ]
+        },
+        {
+          "type": "GitHub Actions",
+          "run_id": 47544056266,
+          "job_id": 145748562207,
+          "commit": "0abfb18e6001f1c19c00978b06d40786d5591ba2",
+          "conclusion": "failure",
+          "detail": "Main Kotlin compilation failed: old voiceRecognizerOnDevice status reference and ViewGroup.canAnimate name collision. Unit/instrumentation tests did not execute. Corrected both and guarded queued Cloud Voice edit; submitting full checks again."
         }
       ],
       "blocking_reason": null,

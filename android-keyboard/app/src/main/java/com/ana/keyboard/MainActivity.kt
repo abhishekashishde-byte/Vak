@@ -863,6 +863,18 @@ class MainActivity : Activity() {
             modelRecognizer?.destroy()
             val recognizer = android.speech.SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
             modelRecognizer = recognizer
+            recognizer.setRecognitionListener(object : android.speech.RecognitionListener {
+                override fun onReadyForSpeech(params: Bundle?) = Unit
+                override fun onBeginningOfSpeech() = Unit
+                override fun onRmsChanged(rmsdB: Float) = Unit
+                override fun onBufferReceived(buffer: ByteArray?) = Unit
+                override fun onEndOfSpeech() = Unit
+                override fun onError(error: Int) = Unit
+                override fun onResults(results: Bundle?) = Unit
+                override fun onPartialResults(partialResults: Bundle?) = Unit
+                override fun onEvent(eventType: Int, params: Bundle?) = Unit
+            })
+            Toast.makeText(this, "Checking the selected offline speech model…", Toast.LENGTH_SHORT).show()
             val request = VoiceRecognitionController.request(language, true)
             recognizer.checkRecognitionSupport(request, mainExecutor, object : android.speech.RecognitionSupportCallback {
                 override fun onSupportResult(support: android.speech.RecognitionSupport) {
@@ -876,8 +888,10 @@ class MainActivity : Activity() {
                         !available -> "${VoiceLanguage.label(language)} is not available from this device's offline speech service."
                         download -> {
                             // Explicit user action only; the OS speech provider validates and installs its own licensed model.
-                            recognizer.triggerModelDownload(request)
-                            "Requested model download from Android's speech provider. Check again to verify installation."
+                            try {
+                                recognizer.triggerModelDownload(request)
+                                "Requested model download from Android's speech provider. Check again to verify installation."
+                            } catch (_: Exception) { "The speech provider could not start this model download. Check Android voice settings." }
                         }
                         else -> "${VoiceLanguage.label(language)} model is available to download; it is not installed yet."
                     }

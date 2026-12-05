@@ -104,12 +104,12 @@ class KeyboardBackdropView(context: Context) : FrameLayout(context), TextureView
         }
     }
     fun setPlaybackAllowed(value: Boolean) { allowed = value; updatePlayback() }
-    private fun canAnimate(): Boolean = allowed && aggregateVisible && isShown &&
+    private fun playbackEligible(): Boolean = allowed && aggregateVisible && isShown &&
         KeyboardPrefs.animateBackground(context) && (context.getSystemService(Context.POWER_SERVICE) as PowerManager).let { it.isInteractive && !it.isPowerSaveMode } &&
         Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f
 
     private fun updatePlayback() {
-        val animate = canAnimate()
+        val animate = playbackEligible()
         (drawable as? AnimatedImageDrawable)?.let { if (animate) it.start() else it.stop() }
         playing = animate && (drawable as? AnimatedImageDrawable)?.isRunning == true
         if (KeyboardMediaStore.kind(reference) == "video") {
@@ -131,7 +131,7 @@ class KeyboardBackdropView(context: Context) : FrameLayout(context), TextureView
                 if (owner === player) { videoWidth = w; videoHeight = h; cropVideo() }
             }
             next.setOnPreparedListener { owner ->
-                if (owner === player && canAnimate()) {
+                if (owner === player && playbackEligible()) {
                     prepared = true; image.visibility = View.GONE
                     owner.start(); playing = true
                 }

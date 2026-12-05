@@ -2303,6 +2303,12 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     }
 
     private fun finishVoiceEditCommand(command: String) {
+        if (KeyboardPrefs.strictOfflineVoice(this) || isSensitiveField() || KeyboardPrefs.incognitoEnabled(this) || !isAppAiAllowed()) {
+            voiceEditSource = null; voiceMode = VoiceMode.DICTATE
+            showStatus("Cloud Voice edit is unavailable in this context"); return
+        }
+        val token = voiceEpoch
+        val editorEpoch = voiceEditorEpoch
         val source = voiceEditSource
         voiceEditSource = null
         voiceMode = VoiceMode.DICTATE
@@ -2325,10 +2331,14 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         setAiBusy(true)
         showStatus(if (shield) "CLOUD AI • Voice edit • Privacy Shield active" else "CLOUD AI • Voice edit")
         runCloudWork {
+            if (token != voiceEpoch || KeyboardPrefs.strictOfflineVoice(this) || KeyboardPrivacySession.protectedInput || KeyboardPrefs.incognitoEnabled(this)) {
+                mainHandler.post { setAiBusy(false) }
+                return@runCloudWork
+            }
             try {
                 val result = AnaApi.voiceEdit(baseUrl, source.text, command, KeyboardPrefs.target(this), shield, cloudGlossary())
                 mainHandler.post {
-                    if (currentInputConnection !== connection || connection.getSelectedText(0)?.toString() != source.text) {
+                    if (token != voiceEpoch || editorEpoch != voiceEditorEpoch || KeyboardPrefs.strictOfflineVoice(this) || isSensitiveField() || KeyboardPrefs.incognitoEnabled(this) || currentInputConnection !== connection || connection.getSelectedText(0)?.toString() != source.text) {
                         setAiBusy(false)
                         showStatus("Selection changed — Ana left it untouched")
                         return@post
@@ -2672,7 +2682,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         clipboardAccess() == ClipboardPolicy.Access.OTP_ONLY -> "OTP FIELD • code paste only • no learning or history"
         isSensitiveField() -> "PRIVATE INPUT • learning, clipboard and cloud tools paused"
         KeyboardPrefs.incognitoEnabled(this) -> "INCOGNITO • local typing only"
-        voiceListening -> if (voiceRecognizerOnDevice) "VOICE • on-device recognition" else "VOICE • system service may use network"
+        voiceListening -> if (voiceController?.onDevice == true) "VOICE • on-device recognition" else "VOICE • system service may use network"
         !KeyboardPrefs.personalStorageAvailable(this) -> "LOCAL • personal memory loading or locked"
         !isAppAiAllowed() -> "LOCAL • Cloud AI off for this app"
         else -> "LOCAL • On-device typing"
