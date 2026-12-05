@@ -24,6 +24,10 @@ class ClipboardInstrumentedTest {
     @Before fun setup() {
         KeyboardPrefs.preparePrivateStorage(context); ready()
         KeyboardPrefs.setIncognitoEnabled(context, false); KeyboardPrivacySession.protectedInput = false
+        // A preceding real-IME test may leave an ordinary system clip. Remove that fixture too.
+        instrumentation.runOnMainSync {
+            (context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).clearPrimaryClip()
+        }
         KeyboardPrefs.clipboardItems(context).forEach { KeyboardPrefs.deleteClipboardItem(context, it.text) }
     }
     @After fun cleanup() {
@@ -140,7 +144,7 @@ class ClipboardInstrumentedTest {
             KeyboardPrefs.deleteClipboardItem(context, source.text)
             session.hide(); session.capture(normal)
             assertNull(session.quick)
-            assertTrue(KeyboardPrefs.clipboardHistory(context).isEmpty())
+            assertFalse("Deleted copy reappeared", KeyboardPrefs.clipboardHistory(context).contains(source.text))
             session.close()
         }
     }

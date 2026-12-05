@@ -14,6 +14,11 @@ class EditorActions(private val connection: () -> InputConnection?) {
     fun move(direction: Direction): Boolean {
         val ic = connection() ?: return false
         ic.finishComposingText()
+        // The receiving editor owns visual wrapping; extracted text exposes only hard newlines.
+        if (direction == Direction.UP || direction == Direction.DOWN) {
+            val code = if (direction == Direction.UP) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN
+            if (shortcut(code, if (selecting) KeyEvent.META_SHIFT_ON else 0)) return true
+        }
         val extracted = try { ic.getExtractedText(ExtractedTextRequest().apply { hintMaxChars = 100_000; hintMaxLines = 1000 }, 0) } catch (_: Exception) { null }
         if (extracted?.text != null && extracted.partialStartOffset < 0 && extracted.partialEndOffset < 0) {
             val text = extracted.text.toString()

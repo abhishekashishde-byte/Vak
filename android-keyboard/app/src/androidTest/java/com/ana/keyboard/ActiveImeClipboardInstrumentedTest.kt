@@ -79,6 +79,16 @@ class ActiveImeClipboardInstrumentedTest {
         clip.click()
         await("Clipboard paste was truncated or changed") { contents() == value }
         button("Edit").click()
+        button("Up").click()
+        await("Up must move one visual row rather than jump to the beginning of a wrapped paragraph") {
+            var position = 0; instrumentation.runOnMainSync { position = activity.editor.selectionEnd }
+            position in 19_000 until value.length
+        }
+        button("Down").click()
+        await("Down must return to the final visual row") {
+            var position = 0; instrumentation.runOnMainSync { position = activity.editor.selectionEnd }
+            position >= value.indexOf('\n') + 1
+        }
         button("Select all").click()
         button("Copy").click()
         button("Cut").click()
@@ -98,6 +108,30 @@ class ActiveImeClipboardInstrumentedTest {
         assertFalse(KeyboardPrefs.clipboardHistory(context).contains(text))
         instrumentation.runOnMainSync { activity.showKeyboard() }
         await("Current clip was not captured on input view start") { KeyboardPrefs.clipboardHistory(context).contains(text) }
+    }
+    @Test fun emojiSkinToneLongPressAndDrawerBackspaceReachTheirCallbacks() {
+        val selected = java.util.concurrent.atomic.AtomicReference("")
+        val deleted = java.util.concurrent.atomic.AtomicInteger(0)
+        instrumentation.runOnMainSync {
+            activity.hideKeyboard()
+            activity.setContentView(EmojiPanelView(activity).apply {
+                // This debug activity draws edge-to-edge; the real IME has a separate window.
+                setPadding(0, (48 * resources.displayMetrics.density).toInt(), 0, 0)
+                listener = object : EmojiPanelView.Listener {
+                    override fun onEmoji(emoji: String) { selected.set(emoji) }
+                    override fun onBackspace() { deleted.incrementAndGet() }
+                    override fun onGifRequested() {}
+                    override fun onBackToLetters() {}
+                }
+            })
+        }
+        button("People").click()
+        button("👍").longClick()
+        button("👍🏽").click()
+        await("Skin-tone popup did not insert the selected variant") { selected.get() == "👍🏽" }
+        val backspace = device.wait(Until.findObject(By.desc("Delete previous character")), 5000) ?: error("Emoji drawer backspace missing")
+        backspace.click()
+        assertEquals(1, deleted.get())
     }
     @Test fun passwordFieldBlocksCaptureAndOtpQuickPasteDoesNotLearn() {
         instrumentation.runOnMainSync {

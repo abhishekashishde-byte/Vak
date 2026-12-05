@@ -23,10 +23,16 @@ class EditingAndMediaInstrumentedTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
     private fun connection(field: EditText) = field.onCreateInputConnection(EditorInfo())!!
-    @Test fun realEditorFourWaySelectionCutPasteUndoRedoAndEmojiBackspace() {
+    @Test fun detachedEditorFallbackSelectionUndoRedoAndEmojiBackspace() {
         instrumentation.runOnMainSync {
             val editor = EditText(context).apply { setText("abc\ndef\nghi"); setSelection(5) }
-            val ic = connection(editor); val actions = EditorActions { ic }
+            val ic = connection(editor)
+            // This editor has no window to receive DPAD events. Exercise extracted-text fallback;
+            // the active-IME test separately verifies native movement through visual wrapped rows.
+            val detached = object : android.view.inputmethod.InputConnectionWrapper(ic, false) {
+                override fun sendKeyEvent(event: android.view.KeyEvent) = false
+            }
+            val actions = EditorActions { detached }
             assertTrue(actions.move(EditorActions.Direction.UP)); assertEquals(1, editor.selectionEnd)
             assertTrue(actions.move(EditorActions.Direction.DOWN)); assertEquals(5, editor.selectionEnd)
             actions.selecting = true
