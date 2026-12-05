@@ -383,7 +383,9 @@ object KeyboardLearningSync {
             if (AnaAccountSync.isSignedIn(context)) {
                 val app = context.applicationContext
                 scheduled = scheduler.schedule({
-                    runCatching { AnaAccountSync.syncNow(app) }
+                    if (!KeyboardPrefs.incognitoEnabled(app) && !KeyboardPrivacySession.protectedInput) {
+                        runCatching { AnaAccountSync.syncNow(app) }
+                    }
                 }, 2, TimeUnit.SECONDS)
             }
         }
@@ -391,8 +393,14 @@ object KeyboardLearningSync {
 
     @Synchronized
     fun syncNow(context: Context, session: AnaAccountSync.Session): AnaAccountSync.SyncSummary {
+        check(!KeyboardPrefs.incognitoEnabled(context) && !KeyboardPrivacySession.protectedInput) {
+            "Account sync is paused during private input"
+        }
+        check(KeyboardPrefs.personalStorageAvailable(context)) { "Encrypted personal storage is not ready" }
+        CloudActivity.beginSync()
+        try {
         val app = context.applicationContext
-        val prefs = app.getSharedPreferences(STORE, Context.MODE_PRIVATE)
+        val prefs = SecurePreferences.open(app, STORE)
         val previouslyBound = prefs.getString(KEY_BOUND_USER, "").orEmpty()
 
         if (previouslyBound.isNotBlank() && previouslyBound != session.userId) {
@@ -441,6 +449,7 @@ object KeyboardLearningSync {
             uploaded = pending.size,
             remoteEntries = finalRemote.count { !it.deleted }
         )
+        } finally { CloudActivity.endSync() }
     }
 
     private fun snapshotLocal(context: Context): List<Entry> {
@@ -487,7 +496,7 @@ object KeyboardLearningSync {
     }
 
     private fun readPending(context: Context): Map<String, Entry> {
-        val raw = context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
+        val raw = SecurePreferences.open(context, STORE)
             .getString(KEY_PENDING, "{}").orEmpty()
         return try {
             val json = JSONObject(raw.ifBlank { "{}" })
@@ -506,7 +515,7 @@ object KeyboardLearningSync {
     private fun writePending(context: Context, values: Map<String, Entry>) {
         val json = JSONObject()
         values.forEach { (key, value) -> json.put(key, value.toJson()) }
-        context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
+        SecurePreferences.open(context, STORE)
             .edit().putString(KEY_PENDING, json.toString()).apply()
     }
 
@@ -516,3 +525,4 @@ object KeyboardLearningSync {
         Instant.EPOCH
     }
 }
+

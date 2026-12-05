@@ -73,6 +73,9 @@ class AnaKeyboardView @JvmOverloads constructor(
     private var backspaceRepeated = false
     private var cachedPalette: Palette? = null
     private var adaptiveTouch = KeyboardPrefs.adaptiveTouchEnabled(context)
+    private var learningAllowed = false
+    fun setLearningAllowed(allowed: Boolean) { learningAllowed = allowed }
+
     private var calibrationBadge = KeyboardPrefs.inputBadge(context)
     private var touchCalibration = KeyboardPrefs.touchCalibration(context, calibrationBadge).toMutableMap()
     private var calibrationDirty = 0
@@ -627,7 +630,7 @@ class AnaKeyboardView @JvmOverloads constructor(
     }
 
     private fun calibrationFor(item: PlacedKey): KeyboardPrefs.TouchCalibration? {
-        if (!adaptiveTouch || !item.key.letter) return null
+        if (!learningAllowed || !adaptiveTouch || !item.key.letter) return null
         return touchCalibration[item.key.code.lowercase()]?.takeIf { it.count >= 6 }
     }
 
@@ -724,7 +727,7 @@ class AnaKeyboardView @JvmOverloads constructor(
         upX: Float,
         upY: Float
     ) {
-        if (!adaptiveTouch || !item.key.letter || symbols) return
+        if (!learningAllowed || !adaptiveTouch || !item.key.letter || symbols) return
         if (hypot(upX - pressX, upY - pressY) > max(dp(18f), touchSlop * 2.2f)) return
         val width = item.rect.width().coerceAtLeast(1f)
         val height = item.rect.height().coerceAtLeast(1f)
@@ -1111,3 +1114,4 @@ class AnaKeyboardView @JvmOverloads constructor(
         super.onDetachedFromWindow()
     }
 }
+

@@ -38,6 +38,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        KeyboardPrefs.preparePrivateStorage(this)
         renderHome()
     }
 
@@ -753,16 +754,20 @@ class MainActivity : Activity() {
         })
 
         root.addView(section("Privacy"))
+        root.addView(infoCard("Encrypted personal memory", if (KeyboardPrefs.personalStorageAvailable(this))
+            "Saved words, corrections, shortcuts, emails, addresses, clipboard and pending account-sync data are encrypted with an Android Keystore key. Existing data is migrated before plaintext copies are removed."
+            else "Personal memory is loading or locked. Typing remains available. Ana retains the original data and never falls back to plaintext storage."))
+        root.addView(infoCard("Voice processing", "On-device recognition depends on Android support. Standard recognition may use the network, and Clean dictation sends the transcript to Cloud AI. Privacy Shield is masking, not offline speech recognition."))
         root.addView(switchRow("Privacy Shield", "Before keyboard text goes to Ana AI, locally mask high-confidence emails, phone numbers, IBANs, monetary amounts, references, addresses and person/company names, then restore them after the AI reply.", KeyboardPrefs.privacyShieldEnabled(this)) {
             KeyboardPrefs.setPrivacyShieldEnabled(this, it)
         })
         root.addView(switchRow("Incognito mode", "Local typing stays available, but Ana AI, voice typing, learning and clipboard history are paused.", KeyboardPrefs.incognitoEnabled(this)) {
             KeyboardPrefs.setIncognitoEnabled(this, it)
         })
-        root.addView(infoCard("LOCAL means local", "Ordinary keystrokes, local word correction and adaptive touch calibration stay on this device. If you sign in, only your saved words, learned corrections and shortcuts are synced to your Ana account."))
-        root.addView(infoCard("ANA AI is visible", "The keyboard status changes from LOCAL to ANA AI whenever text is being sent to your Ana server. When Privacy Shield masks anything, the keyboard explicitly reports that protection in the status line."))
+        root.addView(infoCard("Local typing and account sync", "Typing and ordinary predictions run on this device. Signing in enables cloud sync of saved words, corrections and shortcuts; email, address and clipboard memory are excluded from that sync."))
+        root.addView(infoCard("Cloud AI is clearly labelled", "Writing, translation and optional paragraph correction use your Ana server over HTTPS. CLOUD AI stays visible throughout processing. Privacy Shield masks recognized patterns; it does not make these tools offline or end-to-end encrypted."))
         root.addView(infoCard("Smart paragraph AI is opt-in", "Cloud paragraph checking is off by default. When enabled, choose Review before replacing or Apply automatically under Typing. Ana still runs safety checks before any paragraph replacement."))
-        root.addView(infoCard("Per-app AI switch", "Use the AI app button in the keyboard toolbar to disable or enable Ana AI for the current app. Likely banking, wallet and authenticator apps start with Ana AI off unless you explicitly enable it."))
+        root.addView(infoCard("Private apps and fields", "Recognized banking, wallet, authenticator and password-manager apps pause cloud tools, voice, learning and clipboard capture. Passwords, recognized OTP fields and Android no-learning fields receive the same protection. App recognition uses package-name rules and cannot identify every private app."))
         root.addView(infoCard("Private fields", "Passwords, OTP / verification-code fields and apps that request no personalised learning automatically disable Ana AI, voice, suggestions and clipboard history."))
         root.addView(infoCard("Clipboard stays local", "Clipboard history is stored only on this device. Unpinned clips expire after 1 hour; pinned clips remain until you clear or unpin them. Incognito mode does not add clipboard history."))
     }
@@ -1067,3 +1072,4 @@ class MainActivity : Activity() {
         private const val REQUEST_BACKGROUND = 44
     }
 }
+

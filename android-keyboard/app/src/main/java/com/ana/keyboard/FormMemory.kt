@@ -19,20 +19,20 @@ object FormMemory {
     }
 
     fun enabled(context: Context): Boolean =
-        context.getSharedPreferences("ana_form_memory", Context.MODE_PRIVATE)
+        SecurePreferences.open(context, "ana_form_memory")
             .getBoolean("enabled", false)
 
     fun setEnabled(context: Context, enabled: Boolean) {
-        context.getSharedPreferences("ana_form_memory", Context.MODE_PRIVATE)
+        SecurePreferences.open(context, "ana_form_memory")
             .edit().putBoolean("enabled", enabled).apply()
     }
 
     fun clear(context: Context) {
-        context.getSharedPreferences("ana_form_memory", Context.MODE_PRIVATE).edit().clear().apply()
+        SecurePreferences.open(context, "ana_form_memory").edit().clear().apply()
     }
 
     private fun values(context: Context, category: String): List<String> {
-        val raw = context.getSharedPreferences("ana_form_memory", Context.MODE_PRIVATE)
+        val raw = SecurePreferences.open(context, "ana_form_memory")
             .getString("values_$category", "[]") ?: "[]"
         return try {
             val arr = JSONArray(raw)
@@ -54,7 +54,8 @@ object FormMemory {
             .distinctBy { it.lowercase() }.take(12)
         val array = JSONArray()
         next.forEach { array.put(it) }
-        context.getSharedPreferences("ana_form_memory", Context.MODE_PRIVATE)
+        SecurePreferences.open(context, "ana_form_memory")
             .edit().putString("values_$category", array.toString()).apply()
     }
 }
+

@@ -70,6 +70,19 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     private var quickClipboardText = ""
     private var quickClipboardImageUri = ""
     private var quickClipboardImageMime = ""
+    private val cloudActivityChanged: () -> Unit = {
+        mainHandler.post { if (::status.isInitialized) status.text = defaultStatus() }
+    }
+    private val privateStorageChanged: () -> Unit = {
+        mainHandler.post {
+            if (::keyboard.isInitialized) {
+                refreshTypingCache()
+                suggestionEngine.refreshUserData()
+                updateAiAvailability()
+                requestSuggestionsSoon()
+            }
+        }
+    }
     private val clipboardListener = ClipboardManager.OnPrimaryClipChangedListener {
         if (!isInputViewShown || isSensitiveField() || KeyboardPrefs.incognitoEnabled(this)) return@OnPrimaryClipChangedListener
         mainHandler.post {
@@ -292,7 +305,9 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
 
     override fun onCreate() {
         super.onCreate()
-        KeyboardPrefs.migrateLearningStore(this)
+        KeyboardPrefs.preparePrivateStorage(this)
+        SecurePreferences.addStateListener(privateStorageChanged)
+        CloudActivity.addListener(cloudActivityChanged)
         suggestionEngine = LocalSuggestionEngine(
             this,
             onResult = { word, suggestions, typo -> mainHandler.post { handleSuggestionResult(word, suggestions, typo) } },
@@ -575,6 +590,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
+        KeyboardPrivacySession.protectedInput = isSensitiveField()
         capsLock = false
         lastSpaceTap = 0L
         pendingDelimitedWord = null
@@ -598,6 +614,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        KeyboardPrivacySession.protectedInput = isSensitiveField()
         composingBuffer.clear()
         localCompositionActive = false
         stopVoiceTyping(false)
@@ -625,6 +642,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
 
     override fun onFinishInput() {
         currentInputConnection?.let { rememberEmailAtCursor(it); rememberFormField(it) }
+        KeyboardPrivacySession.protectedInput = false
         super.onFinishInput()
     }
 
@@ -1162,10 +1180,10 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         val token = smartSentenceToken
         val languageHint = KeyboardPrefs.inputLanguage(this)
         val shieldEnabled = KeyboardPrefs.privacyShieldEnabled(this)
-        showStatus(if (shieldEnabled) "ANA AI • checking paragraph • Privacy Shield active" else "ANA AI • checking paragraph")
+        showStatus(if (shieldEnabled) "CLOUD AI • checking paragraph • Privacy Shield active" else "CLOUD AI • checking paragraph")
         smartSentenceInFlight = true
 
-        smartSentenceExecutor.execute {
+        runCloudWork(smartSentenceExecutor) {
             try {
                 val cloudResult = AnaApi.correctParagraph(baseUrl, candidate.text, languageHint, shieldEnabled, cloudGlossary())
                 val corrected = cloudResult.text.trim()
@@ -1240,7 +1258,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
             correctionPreviewText.text = buildCorrectionPreview(candidate.text, corrected)
             correctionPreview.visibility = View.VISIBLE
         }
-        showStatus(if (shieldedCount > 0) "ANA AI • correction ready • Privacy Shield protected $shieldedCount" else "ANA AI • correction ready for review")
+        showStatus(if (shieldedCount > 0) "CLOUD AI • correction ready • Privacy Shield protected $shieldedCount" else "CLOUD AI • correction ready for review")
     }
 
     private fun buildCorrectionPreview(before: String, after: String): String {
@@ -1348,7 +1366,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         if (!deleted) {
             connection.endBatchEdit()
             dismissSentenceProposal(markChecked = false)
-            showStatus("ANA AI • could not apply correction")
+            showStatus("CLOUD AI • could not apply correction")
             return
         }
         connection.commitText(replacement, 1)
@@ -1359,7 +1377,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         dismissSentenceProposal(markChecked = false)
         clearSuggestions()
         refreshShiftFromEditor()
-        showStatus(if (auto) "ANA AI • correction applied automatically" else "Paragraph corrected")
+        showStatus(if (auto) "CLOUD AI • correction applied automatically" else "Paragraph corrected")
     }
 
     private fun isSafeSentenceCorrection(original: String, corrected: String): Boolean {
@@ -1961,7 +1979,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     private fun isSensitiveField(): Boolean {
         val info = currentInputEditorInfo
         val noLearning = info != null && (info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0
-        return isPasswordField() || isOtpField() || noLearning
+        return KeyboardPrivacyPolicy.isProtectedInput(isPasswordField(), isOtpField(), noLearning, currentAppPackage())
     }
 
     private fun currentAppPackage(): String = currentInputEditorInfo?.packageName?.trim().orEmpty()
@@ -1987,6 +2005,9 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         val privateField = isSensitiveField()
         val incognito = KeyboardPrefs.incognitoEnabled(this)
         val appAllowed = isAppAiAllowed()
+        KeyboardPrivacySession.protectedInput = privateField
+        if (::keyboard.isInitialized) keyboard.setLearningAllowed(
+            KeyboardPrivacyPolicy.canLearn(privateField, incognito, KeyboardPrefs.personalStorageAvailable(this)))
         aiButtons.forEach { it.isEnabled = !privateField && !incognito && appAllowed }
         if (::targetButton.isInitialized) targetButton.isEnabled = !privateField
         appAiButton?.isEnabled = !privateField
@@ -2243,8 +2264,8 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
             connection.finishComposingText()
         } catch (_: Exception) {}
         val shield = KeyboardPrefs.privacyShieldEnabled(this)
-        showStatus(if (shield) "ANA AI • cleaning dictation • Privacy Shield active" else "ANA AI • cleaning dictation")
-        executor.execute {
+        showStatus(if (shield) "CLOUD AI • cleaning dictation • Privacy Shield active" else "CLOUD AI • cleaning dictation")
+        runCloudWork {
             try {
                 val result = AnaApi.cleanDictation(
                     baseUrl,
@@ -2290,8 +2311,8 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         }
         val shield = KeyboardPrefs.privacyShieldEnabled(this)
         setAiBusy(true)
-        showStatus(if (shield) "ANA AI • Voice edit • Privacy Shield active" else "ANA AI • Voice edit")
-        executor.execute {
+        showStatus(if (shield) "CLOUD AI • Voice edit • Privacy Shield active" else "CLOUD AI • Voice edit")
+        runCloudWork {
             try {
                 val result = AnaApi.voiceEdit(baseUrl, source.text, command, KeyboardPrefs.target(this), shield, cloudGlossary())
                 mainHandler.post {
@@ -2541,9 +2562,9 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         val target = KeyboardPrefs.target(this)
         val shieldEnabled = KeyboardPrefs.privacyShieldEnabled(this)
         setAiBusy(true)
-        showStatus(if (shieldEnabled) "ANA AI • drafting reply in $target… • Privacy Shield active" else "ANA AI • drafting reply in $target…")
+        showStatus(if (shieldEnabled) "CLOUD AI • drafting reply in $target… • Privacy Shield active" else "CLOUD AI • drafting reply in $target…")
 
-        executor.execute {
+        runCloudWork {
             try {
                 val result = AnaApi.reply(baseUrl, source.message, source.instruction, target, shieldEnabled, cloudGlossary())
                 mainHandler.post {
@@ -2629,20 +2650,20 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         val shieldEnabled = KeyboardPrefs.privacyShieldEnabled(this)
         setAiBusy(true)
         val busyMessage = when (action) {
-            AnaApi.Action.WRITE -> "ANA AI • writing in $target…"
-            AnaApi.Action.REPLY -> "ANA AI • drafting reply in $target…"
-            AnaApi.Action.FIX -> "ANA AI • correcting to $target…"
-            AnaApi.Action.TRANSLATE -> "ANA AI • translating to $target…"
-            AnaApi.Action.SHORTER -> "ANA AI • shortening…"
-            AnaApi.Action.FORMAL -> "ANA AI • making formal…"
-            AnaApi.Action.FRIENDLY -> "ANA AI • making friendly…"
-            AnaApi.Action.DU -> "ANA AI • converting to Du…"
-            AnaApi.Action.SIE -> "ANA AI • converting to Sie…"
-            else -> "ANA AI • working…"
+            AnaApi.Action.WRITE -> "CLOUD AI • writing in $target…"
+            AnaApi.Action.REPLY -> "CLOUD AI • drafting reply in $target…"
+            AnaApi.Action.FIX -> "CLOUD AI • correcting to $target…"
+            AnaApi.Action.TRANSLATE -> "CLOUD AI • translating to $target…"
+            AnaApi.Action.SHORTER -> "CLOUD AI • shortening…"
+            AnaApi.Action.FORMAL -> "CLOUD AI • making formal…"
+            AnaApi.Action.FRIENDLY -> "CLOUD AI • making friendly…"
+            AnaApi.Action.DU -> "CLOUD AI • converting to Du…"
+            AnaApi.Action.SIE -> "CLOUD AI • converting to Sie…"
+            else -> "CLOUD AI • working…"
         }
         showStatus(if (shieldEnabled) "$busyMessage • Privacy Shield active" else busyMessage)
 
-        executor.execute {
+        runCloudWork {
             try {
                 val result = AnaApi.transform(baseUrl, source.aiText, action, target, shieldEnabled, cloudGlossary())
                 mainHandler.post {
@@ -2694,11 +2715,21 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         }
     }
 
+    private fun runCloudWork(pool: java.util.concurrent.ExecutorService = executor, work: () -> Unit) {
+        val request = CloudRequest(work)
+        try { pool.execute(request) }
+        catch (_: java.util.concurrent.RejectedExecutionException) { request.finish() }
+    }
+
     private fun defaultStatus(): String = when {
+        CloudActivity.aiActive -> "CLOUD AI • HTTPS • " + if (KeyboardPrefs.privacyShieldEnabled(this)) "masking enabled" else "masking off"
+        CloudActivity.syncActive -> "CLOUD SYNC • account learning"
+        isSensitiveField() -> "PRIVATE INPUT • learning, clipboard and cloud tools paused"
         KeyboardPrefs.incognitoEnabled(this) -> "INCOGNITO • local typing only"
-        !isAppAiAllowed() -> "APP AI OFF • local typing and suggestions only"
-        KeyboardPrefs.privacyShieldEnabled(this) -> "LOCAL • Privacy Shield ON"
-        else -> "LOCAL • typing stays on device"
+        voiceListening -> if (voiceRecognizerOnDevice) "VOICE • on-device recognition" else "VOICE • system service may use network"
+        !KeyboardPrefs.personalStorageAvailable(this) -> "LOCAL • personal memory loading or locked"
+        !isAppAiAllowed() -> "LOCAL • Cloud AI off for this app"
+        else -> "LOCAL • On-device typing"
     }
 
     private fun showStatus(message: String) {
@@ -2715,10 +2746,13 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         stopVoiceTyping(false)
         voiceSessionId += 1
         recycleSpeechRecognizer()
+        SecurePreferences.removeStateListener(privateStorageChanged)
+        CloudActivity.removeListener(cloudActivityChanged)
+        KeyboardPrivacySession.protectedInput = false
         try { clipboardManager.removePrimaryClipChangedListener(clipboardListener) } catch (_: Exception) {}
         suggestionEngine.close()
-        executor.shutdownNow()
-        smartSentenceExecutor.shutdownNow()
+        executor.shutdownNow().filterIsInstance<CloudRequest>().forEach { it.finish() }
+        smartSentenceExecutor.shutdownNow().filterIsInstance<CloudRequest>().forEach { it.finish() }
         feedbackExecutor.shutdownNow()
         mainHandler.removeCallbacksAndMessages(null)
         super.onDestroy()
@@ -2728,3 +2762,4 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         private val STATUS_TOKEN = Any()
     }
 }
+

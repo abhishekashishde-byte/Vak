@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
-    <!-- Only durable keyboard learning is backed up. Clipboard/runtime data stays local. -->
-    <include domain="sharedpref" path="ana_keyboard_learning.xml" />
+    <!-- Private records are device-bound; account sync restores only opted-in learning. -->
+    <exclude domain="sharedpref" path="." />
 </full-backup-content>

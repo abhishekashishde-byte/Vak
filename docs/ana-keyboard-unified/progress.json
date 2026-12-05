@@ -1,0 +1,97 @@
+{
+  "schema": 1,
+  "repository": "abhishekashishde-byte/Vak",
+  "branch": "ana/keyboard-unified-2026-12",
+  "base_commit": "4956bd51a7c13fd3bc48f322eedbb03d1f80a90f",
+  "delivery_policy": "One final combined APK only after all six stages pass; no intermediate APK delivery",
+  "next_stage": 1,
+  "lease": null,
+  "automation_id": null,
+  "stages": [
+    {
+      "number": 1,
+      "title": "Privacy and encrypted storage",
+      "status": "awaiting_ci",
+      "acceptance": [
+        "Keystore-backed encrypted learning, emails, addresses, clipboard, glossary and pending sync",
+        "Transactional legacy migration without plaintext fallback or erasing recoverable data",
+        "Shared private-field/app/incognito gate for memory, clipboard, adaptive learning and cloud/voice tools",
+        "Cloud processing labels remain truthful during long and overlapping requests; voice/sync disclosed",
+        "Existing unit tests and new cipher/privacy tests pass; real Android Keystore/migration tests pass"
+      ],
+      "validation": [],
+      "blocking_reason": null
+    },
+    {
+      "number": 2,
+      "title": "Typing engine and gestures",
+      "status": "pending",
+      "acceptance": [
+        "Fast two-thumb taps with no dropped/reordered characters, adaptive decoding and measured latency",
+        "Apostrophe/transposition correction, conservative autocorrect, three-slot local predictions",
+        "Simultaneous English/German/Hinglish scoring with intentional words preserved",
+        "Spacebar cursor scrubbing, Backspace word-selection drag and deletion",
+        "Stable optional glide with smooth trail, intentional-trigger threshold and accurate decoding; retain off by default"
+      ],
+      "validation": [],
+      "blocking_reason": null
+    },
+    {
+      "number": 3,
+      "title": "Entities and system inline autofill",
+      "status": "pending",
+      "acceptance": [
+        "Email capture on typing, paste and field changes; suggestions in empty email fields",
+        "Address inputType plus hint recognition, full street/postcode/city and multiline capture",
+        "Opt-in phone and IBAN entities, prefix suggestions and subtle one-tap save prompt",
+        "Entity suggestions independent of word-prediction toggle and protected by shared privacy policy",
+        "API 30+ system inline request/response rendering, proper supportsInlineSuggestions metadata and graceful provider/field fallback"
+      ],
+      "validation": [],
+      "blocking_reason": null
+    },
+    {
+      "number": 4,
+      "title": "Clipboard, emoji and editing",
+      "status": "pending",
+      "acceptance": [
+        "Capture clipboard changes while IME active and current clip on input-view start; 20 clips, pins/search/delete and safe image paste",
+        "Context-aware OTP quick paste and 60-second expiry with actual removal, scheduled/live and restart cleanup; do not treat postcodes as OTP by length alone",
+        "Emoji search, recents, categories, skin-tone long press and in-drawer Backspace",
+        "Verify GIF search/trending and supported rich-content insertion with explicit network behaviour",
+        "Four-way editing pad, selection, select-all, Cut/Copy/Paste and Undo/Redo; receiving-app limits tested"
+      ],
+      "validation": [],
+      "blocking_reason": null
+    },
+    {
+      "number": 5,
+      "title": "Offline writing and voice",
+      "status": "pending",
+      "acceptance": [
+        "Working local grammar/correction, Formal/Casual/Concise rewrite and translation adapters with truthful device/language/model capability checks",
+        "On-device dictation and punctuation; strict offline mode prevents network recognizer fallback and cloud cleanup",
+        "Optional first-use in-app model downloads, licensed sources and secure download validation; one app installation",
+        "Preserve clearly labelled optional cloud tools; avoid inert buttons, pretend offline processing or unverified universal capability claims",
+        "Verify local runtime can operate from a keyboard service on supported hardware; record actual resource/latency/quality results and blockers"
+      ],
+      "validation": [],
+      "blocking_reason": null
+    },
+    {
+      "number": 6,
+      "title": "Integration, validation and one APK",
+      "status": "pending",
+      "acceptance": [
+        "Unify toolbar, suggestion precedence, drawers and settings; system light/dark with manual theme override",
+        "Retain one-handed left/right docking, height, optional number row, haptic adjustment and character previews",
+        "Regression checks across messaging/email/browser fields, app/field changes, passwords/incognito/private apps, offline/network use and migrations",
+        "All stage acceptance checks passed; no silent feature omissions or unsupported claims",
+        "Verify signing certificate against latest saved Ana-Keyboard-Safe.apk and stable signing cache; preserve existing installation/data where compatible",
+        "Increment app version once for final release, build one combined APK, save durably and deliver only after validation; do not send intermediate APKs"
+      ],
+      "validation": [],
+      "blocking_reason": null
+    }
+  ]
+}

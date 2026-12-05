@@ -126,7 +126,21 @@ object KeyboardPrefs {
     )
 
     private fun prefs(context: Context) = context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
-    private fun learningPrefs(context: Context) = context.getSharedPreferences(LEARNING_STORE, Context.MODE_PRIVATE)
+    private fun learningPrefs(context: Context) = SecurePreferences.open(context, LEARNING_STORE)
+    private fun clipboardPrefs(context: Context) = SecurePreferences.open(context, "ana_clipboard", STORE, setOf(KEY_CLIPBOARD_HISTORY))
+
+    fun preparePrivateStorage(context: Context) {
+        learningPrefs(context)
+        clipboardPrefs(context)
+        SecurePreferences.open(context, "ana_form_memory")
+        SecurePreferences.open(context, "ana_keyboard_sync")
+        SecurePreferences.runAfterInitialization { migrateLearningStore(context) }
+    }
+
+    fun personalStorageAvailable(context: Context): Boolean =
+        learningPrefs(context).available && clipboardPrefs(context).available &&
+            SecurePreferences.open(context, "ana_form_memory").available &&
+            SecurePreferences.open(context, "ana_keyboard_sync").available
 
     /**
      * One-time migration from the legacy all-in-one preference file.
@@ -135,20 +149,16 @@ object KeyboardPrefs {
      */
     fun migrateLearningStore(context: Context) {
         val target = learningPrefs(context)
-        if (target.getBoolean(LEARNING_MIGRATED, false)) return
-
+        if (!target.available) return
         val source = prefs(context)
+        val prefixes = listOf(KEY_PERSONAL_DICTIONARY_PREFIX, KEY_LEARNED_CORRECTIONS_PREFIX,
+            KEY_SHORTCUTS_PREFIX, KEY_TOUCH_CALIBRATION_PREFIX, KEY_SAVED_EMAILS,
+            KEY_NEXT_WORD_PREFIX, KEY_SHARED_GLOSSARY)
+        val old = source.all.filter { (key, _) -> prefixes.any { key.startsWith(it) } }
+        if (old.isEmpty() && target.getBoolean(LEARNING_MIGRATED, false)) return
         val editor = target.edit()
-        val prefixes = listOf(
-            KEY_PERSONAL_DICTIONARY_PREFIX,
-            KEY_LEARNED_CORRECTIONS_PREFIX,
-            KEY_SHORTCUTS_PREFIX,
-            KEY_TOUCH_CALIBRATION_PREFIX,
-            KEY_SAVED_EMAILS
-        )
-        source.all.forEach { (key, value) ->
-            if (prefixes.none { key.startsWith(it) }) return@forEach
-            when (value) {
+        old.forEach { (key, value) ->
+            if (!target.contains(key)) when (value) {
                 is String -> editor.putString(key, value)
                 is Boolean -> editor.putBoolean(key, value)
                 is Int -> editor.putInt(key, value)
@@ -157,7 +167,9 @@ object KeyboardPrefs {
                 is Set<*> -> editor.putStringSet(key, value.filterIsInstance<String>().toSet())
             }
         }
-        editor.putBoolean(LEARNING_MIGRATED, true).apply()
+        if (editor.putBoolean(LEARNING_MIGRATED, true).commit()) {
+            source.edit().also { cleanup -> old.keys.forEach { cleanup.remove(it) } }.commit()
+        }
     }
 
     fun baseUrl(context: Context): String =
@@ -384,11 +396,11 @@ object KeyboardPrefs {
                 put("rule", entry.rule.trim().ifBlank { "preferred" }.take(32))
             })
         }
-        prefs(context).edit().putString(KEY_SHARED_GLOSSARY, array.toString()).apply()
+        learningPrefs(context).edit().putString(KEY_SHARED_GLOSSARY, array.toString()).apply()
     }
 
     fun sharedGlossary(context: Context): List<SharedGlossaryEntry> {
-        val raw = prefs(context).getString(KEY_SHARED_GLOSSARY, "[]") ?: "[]"
+        val raw = learningPrefs(context).getString(KEY_SHARED_GLOSSARY, "[]") ?: "[]"
         return try {
             val array = JSONArray(raw)
             buildList {
@@ -707,13 +719,8 @@ object KeyboardPrefs {
     fun aiAllowedApps(context: Context): Set<String> =
         prefs(context).getStringSet(KEY_APP_AI_ALLOWLIST, emptySet())?.toSet() ?: emptySet()
 
-    private fun looksSensitiveAppPackage(packageName: String): Boolean {
-        val value = packageName.lowercase()
-        return listOf(
-            "bank", "banking", "sparkasse", "dkb", "comdirect", "revolut", "n26",
-            "paypal", "wallet", "finanz", "authenticator", "secureid", "tan"
-        ).any { value.contains(it) }
-    }
+    private fun looksSensitiveAppPackage(packageName: String): Boolean =
+        KeyboardPrivacyPolicy.isSensitivePackage(packageName)
 
     fun aiAllowedForPackage(context: Context, packageName: String?): Boolean {
         val safe = packageName?.trim().orEmpty()
@@ -869,11 +876,11 @@ object KeyboardPrefs {
                 put("createdAt", item.createdAt)
             })
         }
-        prefs(context).edit().putString(KEY_CLIPBOARD_HISTORY, array.toString()).apply()
+        clipboardPrefs(context).edit().putString(KEY_CLIPBOARD_HISTORY, array.toString()).apply()
     }
 
     fun clipboardItems(context: Context): List<ClipboardItem> {
-        val raw = prefs(context).getString(KEY_CLIPBOARD_HISTORY, "[]") ?: "[]"
+        val raw = clipboardPrefs(context).getString(KEY_CLIPBOARD_HISTORY, "[]") ?: "[]"
         val now = System.currentTimeMillis()
         val items = try {
             val array = JSONArray(raw)
@@ -956,3 +963,4 @@ object KeyboardPrefs {
         return uri to mime
     }
 }
+
