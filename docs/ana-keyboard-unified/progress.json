@@ -9,7 +9,7 @@
     "owner": "stage-4-clipboard-emoji-editing-2026-12-05T14:14:58.097Z",
     "started_at": "2026-12-05T14:14:58.097Z",
     "note": "Authorized stage 4 and larger per-entry clipboard text capacity; wait for clearance.",
-    "heartbeat_at": "2026-12-05T16:16:00.790Z"
+    "heartbeat_at": "2026-12-05T16:23:07.544Z"
   },
   "automation_id": "Automation_a8ceadf460c08191900197ae35a6b035",
   "stages": [
@@ -241,11 +241,23 @@
           "failures": 1,
           "skipped": 0,
           "detail": "Cold-emulator focus fix worked: all three real-IME tests passed. One clipboard fixture asserted the entire history was empty while the real IME could capture an unrelated previous system clip. Clearing that system fixture and asserting that the deleted item specifically stays absent, retaining the no-recapture check. No test skipped."
+        },
+        {
+          "type": "GitHub Actions",
+          "run_id": 47541026870,
+          "job_id": 145739096420,
+          "commit": "97c5311cdb0ec407a57c0ffa43c6e40f743a7d14",
+          "conclusion": "failure",
+          "unit_tests": 60,
+          "android_instrumentation_tests": 38,
+          "failures": 1,
+          "skipped": 0,
+          "detail": "37 instrumentation tests passed, including actual emoji skin-tone popup/backspace callbacks and all clipboard backend/privacy/timer checks. One real-IME test selected Android SystemUI's Clipboard overlay instead of Ana's Clipboard toolbar icon; artifact log identifies package com.android.systemui/id/clipboard_ui. Scoping UI selectors to com.ana.keyboard; retaining the full long-paste/wrapped-row/editing assertions."
         }
       ],
       "blocking_reason": null,
       "notes": [
-        "Final validation includes native visual-row cursor movement for wrapped paragraphs and actual skin-tone popup/backspace callbacks. Full CI rerun pending; stage 4 remains in progress.",
+        "All product features implemented. Final all-tests run pending after package-scoped selectors corrected a SystemUI overlay collision. No stages advanced and no intermediate APK delivered.",
         "OTP quick paste is a narrow exception to the protected-field suggestion gate; passwords, no-learning fields, private apps and Incognito still deny all clipboard reads. OTP content is volatile only; only content-free copy timestamps are retained to prevent re-capture."
       ],
       "implementation_commit": "1dac456e43cad0651de5bd6a4c01dc938b25ff41"

@@ -32,7 +32,8 @@ class ActiveImeClipboardInstrumentedTest {
         while (SystemClock.uptimeMillis() < deadline) { if (condition()) return; SystemClock.sleep(100) }
         assertTrue(message, condition())
     }
-    private fun button(label: String) = device.wait(Until.findObject(By.text(label)), 5000) ?: error("Missing keyboard button $label")
+    // Android also exposes a SystemUI overlay named Clipboard after a copy. Target Ana only.
+    private fun button(label: String) = device.wait(Until.findObject(By.text(label).pkg(context.packageName)), 5000) ?: error("Missing keyboard button $label")
     private fun copy(value: String) { instrumentation.runOnMainSync { (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("test", value)) } }
     private fun contents(): String { var text = ""; instrumentation.runOnMainSync { text = activity.editor.text.toString() }; return text }
     @Before fun setup() {
@@ -59,9 +60,9 @@ class ActiveImeClipboardInstrumentedTest {
             android.util.Log.e("AnaImeFocus", "screenOn=${device.isScreenOn}\n$window\n$power")
             throw failure
         }
-        device.wait(Until.findObject(By.clazz(android.widget.EditText::class.java)), 5000)?.click()
+        device.wait(Until.findObject(By.clazz(android.widget.EditText::class.java).pkg(context.packageName)), 5000)?.click()
         instrumentation.runOnMainSync { activity.showKeyboard() }
-        assertTrue(device.wait(Until.hasObject(By.desc("Clipboard")), 8000))
+        assertTrue(device.wait(Until.hasObject(By.desc("Clipboard").pkg(context.packageName)), 8000))
     }
     @After fun cleanup() {
         if (::activity.isInitialized) instrumentation.runOnMainSync { activity.hideKeyboard(); activity.finish() }
@@ -74,8 +75,8 @@ class ActiveImeClipboardInstrumentedTest {
         val value = "x".repeat(19_994) + "\nEND🙂 "
         copy(value)
         await("Active IME listener did not capture copy") { KeyboardPrefs.clipboardHistory(context).contains(value) }
-        device.findObject(By.desc("Clipboard")).click()
-        val clip = device.wait(Until.findObject(By.descStartsWith("Paste copied text, 20000")), 5000) ?: error("Long clipboard row missing")
+        device.findObject(By.desc("Clipboard").pkg(context.packageName)).click()
+        val clip = device.wait(Until.findObject(By.descStartsWith("Paste copied text, 20000").pkg(context.packageName)), 5000) ?: error("Long clipboard row missing")
         clip.click()
         await("Clipboard paste was truncated or changed") { contents() == value }
         button("Edit").click()
@@ -129,7 +130,7 @@ class ActiveImeClipboardInstrumentedTest {
         button("👍").longClick()
         button("👍🏽").click()
         await("Skin-tone popup did not insert the selected variant") { selected.get() == "👍🏽" }
-        val backspace = device.wait(Until.findObject(By.desc("Delete previous character")), 5000) ?: error("Emoji drawer backspace missing")
+        val backspace = device.wait(Until.findObject(By.desc("Delete previous character").pkg(context.packageName)), 5000) ?: error("Emoji drawer backspace missing")
         backspace.click()
         assertEquals(1, deleted.get())
     }
@@ -151,7 +152,7 @@ class ActiveImeClipboardInstrumentedTest {
         }
         SystemClock.sleep(500)
         copy("123456")
-        val chip = device.wait(Until.findObject(By.text("Paste code · 123456")), 8000) ?: error("OTP quick paste missing")
+        val chip = device.wait(Until.findObject(By.text("Paste code · 123456").pkg(context.packageName)), 8000) ?: error("OTP quick paste missing")
         chip.click()
         await("OTP did not paste") { contents() == "123456" }
         assertFalse(KeyboardPrefs.clipboardHistory(context).contains("123456"))
