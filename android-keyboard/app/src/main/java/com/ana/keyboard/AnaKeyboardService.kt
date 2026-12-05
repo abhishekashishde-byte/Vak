@@ -64,6 +64,11 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
 
     private var voiceButton: ImageButton? = null
     private lateinit var keyboardBackdrop: KeyboardBackdropView
+    private var builtToolbarConfig = ""
+    private fun toolbarConfig(): String = listOf(
+        KeyboardPrefs.toolbarEnabled(this), KeyboardPrefs.voiceTypingEnabled(this),
+        KeyboardPrefs.toolbarActions(this).sorted().joinToString(","), KeyboardPrefs.theme(this)
+    ).joinToString("|")
     private var appAiButton: Button? = null
     private val aiButtons = mutableListOf<Button>()
     private val suggestionButtons = mutableListOf<TextView>()
@@ -330,6 +335,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     }
 
     override fun onCreateInputView(): View {
+        builtToolbarConfig = toolbarConfig()
         aiButtons.clear()
         suggestionButtons.clear()
         voiceButton = null
@@ -665,6 +671,8 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        // Android may reuse an IME view for hours. Apply toolbar/microphone settings on return.
+        if (::keyboard.isInitialized && builtToolbarConfig != toolbarConfig()) setInputView(onCreateInputView())
         clipboardActive = true
         KeyboardPrivacySession.protectedInput = isSensitiveField()
         if (!entitySession.boundTo(currentInputConnection)) entitySession.start(info, currentInputConnection, isSensitiveField())
@@ -2106,6 +2114,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         }
         val next = !isAppAiAllowed()
         KeyboardPrefs.setAiAllowedForPackage(this, packageName, next)
+        if (!next) stopVoiceTyping(false)
         appAiButton?.text = if (next) "AI app ✓" else "AI app off"
         updateAiAvailability()
         showStatus(if (next) "Ana AI enabled for this app" else "Ana AI disabled for this app")
@@ -2246,7 +2255,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         })
         voiceController = controller
         controller.start(VoiceRecognitionController.Options(
-            KeyboardPrefs.spokenLanguage(this), KeyboardPrefs.strictOfflineVoice(this), KeyboardPrefs.preferOnDeviceDictation(this)))
+            KeyboardPrefs.spokenLanguage(this), KeyboardPrefs.strictOfflineVoice(this) || !isAppAiAllowed(), KeyboardPrefs.preferOnDeviceDictation(this)))
     }
 
     private fun cloudGlossary(): List<String> =

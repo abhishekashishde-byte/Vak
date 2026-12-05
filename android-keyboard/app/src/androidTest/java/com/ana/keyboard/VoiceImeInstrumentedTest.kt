@@ -25,13 +25,16 @@ class VoiceImeInstrumentedTest {
         val previousVoice = KeyboardPrefs.voiceTypingEnabled(context)
         val previousLayout = KeyboardPrefs.inputLanguage(context)
         val previousIncognito = KeyboardPrefs.incognitoEnabled(context)
+        val previousAi = KeyboardPrefs.aiAllowedForPackage(context, context.packageName)
         val previousToolbar = KeyboardPrefs.toolbarActionOptions.map { it.first }.filter { KeyboardPrefs.toolbarActionEnabled(context, it) }.toSet()
         var activity: Stage4EditorActivity? = null
         try {
             device.executeShellCommand("input keyevent KEYCODE_WAKEUP"); device.executeShellCommand("wm dismiss-keyguard")
             device.executeShellCommand("pm grant com.ana.keyboard android.permission.RECORD_AUDIO")
             device.executeShellCommand("settings put secure voice_recognition_service com.ana.keyboard/.VoiceTestRecognitionService")
-            KeyboardPrefs.setVoiceTypingEnabled(context, true); KeyboardPrefs.setToolbarActionEnabled(context, "voice", true)
+            KeyboardPrefs.setVoiceTypingEnabled(context, true)
+            KeyboardPrefs.toolbarActionOptions.forEach { KeyboardPrefs.setToolbarActionEnabled(context, it.first, it.first == "voice") }
+            KeyboardPrefs.setAiAllowedForPackage(context, context.packageName, true)
             KeyboardPrefs.setSpokenLanguage(context, "en-IN"); KeyboardPrefs.setDictationMode(context, "exact")
             KeyboardPrefs.setStrictOfflineVoice(context, false); KeyboardPrefs.setPreferOnDeviceDictation(context, false)
             KeyboardPrefs.setIncognitoEnabled(context, false)
@@ -58,6 +61,12 @@ class VoiceImeInstrumentedTest {
             instrumentation.runOnMainSync { editorActivity.editor.setText("typed while waiting"); editorActivity.editor.setSelection(19) }
             SystemClock.sleep(4300)
             instrumentation.runOnMainSync { assertEquals("typed while waiting", editorActivity.editor.text.toString()) }
+            // Per-app Cloud AI-off must never send microphone audio to the standard network-capable provider.
+            KeyboardPrefs.setAiAllowedForPackage(context, context.packageName, false)
+            val beforeBlocked = VoiceTestRecognitionService.starts
+            device.wait(Until.findObject(By.desc("Voice typing").pkg(context.packageName)), 5000)!!.click()
+            SystemClock.sleep(800)
+            assertEquals(beforeBlocked, VoiceTestRecognitionService.starts)
         } finally {
             activity?.let { instrumentation.runOnMainSync { it.hideKeyboard(); it.finish() } }
             if (previousService.matches(Regex("[A-Za-z0-9_.$/]+")) && previousService != "null") device.executeShellCommand("settings put secure voice_recognition_service $previousService")
@@ -65,6 +74,7 @@ class VoiceImeInstrumentedTest {
             KeyboardPrefs.setSpokenLanguage(context, previousLanguage); KeyboardPrefs.setDictationMode(context, previousMode)
             KeyboardPrefs.setStrictOfflineVoice(context, previousStrict); KeyboardPrefs.setPreferOnDeviceDictation(context, previousPrefer)
             KeyboardPrefs.setVoiceTypingEnabled(context, previousVoice); KeyboardPrefs.setIncognitoEnabled(context, previousIncognito)
+            KeyboardPrefs.setAiAllowedForPackage(context, context.packageName, previousAi)
             KeyboardPrefs.setInputLanguage(context, previousLayout)
             KeyboardPrefs.toolbarActionOptions.forEach { KeyboardPrefs.setToolbarActionEnabled(context, it.first, it.first in previousToolbar) }
         }

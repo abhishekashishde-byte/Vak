@@ -8,7 +8,7 @@
   "lease": {
     "owner": "voice-background-2026-12-05T16:33:44.457Z",
     "started_at": "2026-12-05T16:33:44.457Z",
-    "heartbeat_at": "2026-12-05T16:54:31.409Z",
+    "heartbeat_at": "2026-12-05T17:02:48.657Z",
     "note": "User prioritized poor dictation recognition and requested GIF/video moving backgrounds. Investigate stage-5 voice; add animated-background acceptance without declaring later stages complete."
   },
   "automation_id": "Automation_a8ceadf460c08191900197ae35a6b035",
@@ -340,13 +340,26 @@
           "commit": "0abfb18e6001f1c19c00978b06d40786d5591ba2",
           "conclusion": "failure",
           "detail": "Main Kotlin compilation failed: old voiceRecognizerOnDevice status reference and ViewGroup.canAnimate name collision. Unit/instrumentation tests did not execute. Corrected both and guarded queued Cloud Voice edit; submitting full checks again."
+        },
+        {
+          "type": "GitHub Actions",
+          "run_id": 47544728565,
+          "job_id": 145750683187,
+          "commit": "d84604cb7962a70a2e842ad5a8750b879b272ed5",
+          "conclusion": "failure",
+          "unit_tests": 62,
+          "android_instrumentation_tests": 48,
+          "failures": 1,
+          "skipped": 0,
+          "detail": "All 62 unit and 47 instrumented tests passed, including real GIF/MP4 decoding/frame changes and controller/editor privacy tests. Real-IME voice fixture could not find microphone: old toolbar was reused after preference changes, and default actions may scroll the mic off screen. Apply toolbar configuration on input-view return and constrain fixture to Voice, retaining native delayed-final/changed-editor assertions; rerun all checks."
         }
       ],
       "blocking_reason": null,
       "notes": [
         "User-priority voice implementation: independent EN-IN/EN-GB/EN-US/DE-DE/HI-IN selection, 12-second final-result deadline, per-request lifecycle, strict offline engine gate and installed-language checks, explicitly requested system model download, non-destructive live preview, stale-editor protection and guarded raw-transcript fallback.",
         "Recognition remains Android's selected speech service, not Whisper. No real microphone/acoustic-quality result is claimed. Native scripted-service, controller and editor regression tests added; Actions execution pending.",
-        "Local grammar/Formal/Casual/Concise rewrite and translation runtime/model integration remain pending; stage 5 is not complete. Physical-device speech/model quality and runtime eligibility remain required."
+        "Local grammar/Formal/Casual/Concise rewrite and translation runtime/model integration remain pending; stage 5 is not complete. Physical-device speech/model quality and runtime eligibility remain required.",
+        "Per-app Cloud AI-off also requires the strict on-device voice path; no standard network-capable recognizer is constructed. Turning app AI off cancels an active voice request."
       ]
     },
     {
