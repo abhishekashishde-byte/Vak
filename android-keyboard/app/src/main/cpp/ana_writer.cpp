@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <unistd.h>
+#include <sys/resource.h>
 #include <atomic>
 #include <chrono>
 #include <memory>
@@ -26,6 +27,12 @@ bool abort_work(void *data) {
 extern "C" JNIEXPORT void JNICALL
 Java_com_ana_keyboard_LocalWriterNative_cancel(JNIEnv *, jobject) { cancelled.store(true); }
 
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_ana_keyboard_LocalWriterNative_peakRssKb(JNIEnv *, jobject) {
+    struct rusage usage{};
+    return getrusage(RUSAGE_SELF, &usage) == 0 ? usage.ru_maxrss : -1;
+}
+
 extern "C" JNIEXPORT jbyteArray JNICALL
 Java_com_ana_keyboard_LocalWriterNative_generate(JNIEnv *env, jobject, jint fd, jbyteArray bytes, jint budget) {
     try {
@@ -48,7 +55,7 @@ Java_com_ana_keyboard_LocalWriterNative_generate(JNIEnv *env, jobject, jint fd, 
         llama_backend_init();
         auto mp = llama_model_default_params();
         mp.n_gpu_layers = 0;
-        mp.use_mmap = true;
+        mp.load_mode = LLAMA_LOAD_MODE_MMAP;
         mp.progress_callback = [](float, void *p) { return !abort_work(p); };
         mp.progress_callback_user_data = &deadline;
         // Use the received FD directly: SELinux allows an isolated app to read/map

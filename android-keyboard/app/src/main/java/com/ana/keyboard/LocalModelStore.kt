@@ -42,7 +42,7 @@ object LocalModelStore {
     private fun publish(message: String) { status = message; main.post { listeners.forEach { it() } } }
     fun ready(context: Context): Boolean = file(context).let { it == verified && it.length() == BYTES && it.lastModified() == verifiedModified }
     fun hardwareIssue(context: Context): String? {
-        if (Build.SUPPORTED_64_BIT_ABIS.none { it == "arm64-v8a" || it == "x86_64" }) return "Local writing requires 64-bit ARM or x86 Android. Typing remains available."
+        if (!android.os.Process.is64Bit() || Build.SUPPORTED_64_BIT_ABIS.none { it == "arm64-v8a" || it == "x86_64" }) return "Local writing requires 64-bit ARM or x86 Android. Typing remains available."
         val memory = ActivityManager.MemoryInfo()
         (context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(memory)
         if (memory.totalMem < 2800L * 1024 * 1024) return "Local writing needs a device with at least 3 GB RAM."
@@ -123,6 +123,7 @@ object LocalModelStore {
     private fun openDownload(): HttpsURLConnection {
         var url = URL(MODEL_URL)
         repeat(6) {
+            check(!cancellation.get()) { "Model download cancelled." }
             check(url.protocol == "https" && allowedHost(url.host)) { "Untrusted model redirect." }
             val c = (url.openConnection() as HttpsURLConnection).apply {
                 instanceFollowRedirects = false; connectTimeout = 30_000; readTimeout = 60_000

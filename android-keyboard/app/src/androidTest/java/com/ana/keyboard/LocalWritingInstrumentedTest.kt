@@ -43,7 +43,7 @@ class LocalWritingInstrumentedTest {
         assertEquals("Actual model failed: ${r.error}", "", r.error)
         assertFalse("Isolated inference must have no INTERNET permission", r.internetGranted)
         assertTrue(r.text.isNotBlank())
-        Log.i("AnaLocalWriting", "fixture=$action language=$language target=$target elapsedMs=${r.elapsedMs} pssKb=${r.pssKb} isolatedNoInternet=${!r.internetGranted} output=${r.text}")
+        Log.i("AnaLocalWriting", "fixture=$action language=$language target=$target elapsedMs=${r.elapsedMs} pssAfterKb=${r.pssKb} peakRssKb=${r.peakRssKb} isolatedNoInternet=${!r.internetGranted} output=${r.text}")
         return r.text
     }
     @Test fun actualEnglishGrammar() {
@@ -124,6 +124,21 @@ class LocalWritingInstrumentedTest {
             activity?.let { instrumentation.runOnMainSync { it.hideKeyboard(); it.finish() } }
             KeyboardPrefs.setToolbarEnabled(context, previousToolbar); KeyboardPrefs.setIncognitoEnabled(context, previousIncognito)
             KeyboardPrefs.setAiAllowedForPackage(context, context.packageName, previousAi)
+        }
+    }
+    @Test fun rejectingEditorKeepsOriginalPassageWithoutDelete() {
+        instrumentation.runOnMainSync {
+            val editor = EditText(context).apply { setText("Before. She go to school."); setSelection(text.length) }
+            val base = editor.onCreateInputConnection(EditorInfo())!!
+            var deletes = 0
+            val rejecting = object : android.view.inputmethod.InputConnectionWrapper(base, false) {
+                override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean = false
+                override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean { deletes++; return super.deleteSurroundingText(beforeLength, afterLength) }
+            }
+            val target = LocalWritingTarget(rejecting, 1, "She go to school.", false)
+            assertFalse(target.apply(rejecting, 1, "She goes to school."))
+            assertEquals(0, deletes)
+            assertEquals("Before. She go to school.", editor.text.toString())
         }
     }
 }

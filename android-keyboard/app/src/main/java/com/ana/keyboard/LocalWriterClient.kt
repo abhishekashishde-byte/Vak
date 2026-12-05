@@ -6,7 +6,7 @@ import java.io.Closeable
 
 /** One local request; cancellation/field loss never retries through another engine. */
 class LocalWriterClient(private val context: Context) : Closeable {
-    data class Result(val text: String, val error: String, val elapsedMs: Long = 0, val pssKb: Int = 0, val internetGranted: Boolean = false)
+    data class Result(val text: String, val error: String, val elapsedMs: Long = 0, val pssKb: Long = 0, val internetGranted: Boolean = false, val peakRssKb: Long = 0)
     private val main = Handler(Looper.getMainLooper())
     private var endpoint: Messenger? = null
     private var bound = false
@@ -18,7 +18,7 @@ class LocalWriterClient(private val context: Context) : Closeable {
     private val replies = Messenger(object : Handler(Looper.getMainLooper()) {
         override fun handleMessage(msg: Message) {
             if (msg.what == LocalWriterService.RESULT) complete(Result(msg.data.getString("text").orEmpty(),
-                msg.data.getString("error").orEmpty(), msg.data.getLong("elapsed"), msg.data.getInt("pssKb"), msg.data.getBoolean("internet")))
+                msg.data.getString("error").orEmpty(), msg.data.getLong("elapsed"), msg.data.getLong("pssKb"), msg.data.getBoolean("internet"), msg.data.getLong("peakRssKb")))
         }
     })
     private val connection = object : ServiceConnection {

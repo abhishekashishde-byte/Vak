@@ -1,6 +1,7 @@
 package com.ana.keyboard
 
 import android.view.inputmethod.InputConnection
+import android.view.inputmethod.ExtractedTextRequest
 
 /** Snapshot all text that could be replaced, selection, cursor surroundings and session. */
 class LocalWritingTarget(private val connection: InputConnection, private val epoch: Long, val source: String, private val selected: Boolean) {
@@ -13,10 +14,21 @@ class LocalWritingTarget(private val connection: InputConnection, private val ep
         (if (selected) selection == source else selection.isEmpty() && before.endsWith(source))
     fun apply(current: InputConnection?, currentEpoch: Long, replacement: String): Boolean {
         if (!unchanged(current, currentEpoch)) return false
+        if (selected) return connection.commitText(replacement, 1)
+        // Select the old passage before commit rather than deleting it first.
+        // An editor that rejects commitText must retain the user's original text.
+        val extracted = connection.getExtractedText(ExtractedTextRequest().apply { hintMaxChars = source.length + 512; hintMaxLines = 12 }, 0) ?: return false
+        val text = extracted.text?.toString() ?: return false
+        val cursor = extracted.selectionStart
+        if (cursor != extracted.selectionEnd || cursor < source.length || cursor > text.length ||
+            text.substring(cursor - source.length, cursor) != source) return false
+        val absoluteCursor = extracted.startOffset + cursor
         connection.beginBatchEdit()
         return try {
-            if (!selected && !connection.deleteSurroundingText(source.length, 0)) false
-            else connection.commitText(replacement, 1)
+            connection.finishComposingText()
+            if (!connection.setSelection(absoluteCursor - source.length, absoluteCursor)) false
+            else if (connection.commitText(replacement, 1)) true
+            else { connection.setSelection(absoluteCursor, absoluteCursor); false }
         } finally { connection.endBatchEdit() }
     }
 }

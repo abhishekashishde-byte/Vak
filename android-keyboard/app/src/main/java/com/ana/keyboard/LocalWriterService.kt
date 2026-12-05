@@ -10,6 +10,7 @@ internal object LocalWriterNative {
     val available = try { System.loadLibrary("ana_writer"); true } catch (_: LinkageError) { false }
     external fun generate(fd: Int, prompt: ByteArray, budget: Int): ByteArray
     external fun cancel()
+    external fun peakRssKb(): Long
 }
 
 /** Bound to the visible IME, not an Activity/AICore session. Android's isolated UID
@@ -49,7 +50,8 @@ class LocalWriterService : Service() {
     private fun reply(target: Messenger, output: String, error: String, elapsed: Long) {
         try { target.send(Message.obtain(null, RESULT).apply { data = Bundle().apply {
             putString("text", output); putString("error", error); putLong("elapsed", elapsed)
-            putInt("pssKb", Debug.getPss()); putBoolean("internet", checkSelfPermission(android.Manifest.permission.INTERNET) == PackageManager.PERMISSION_GRANTED)
+            putLong("pssKb", Debug.getPss()); putLong("peakRssKb", if (LocalWriterNative.available) LocalWriterNative.peakRssKb() else -1)
+            putBoolean("internet", checkSelfPermission(android.Manifest.permission.INTERNET) == PackageManager.PERMISSION_GRANTED)
         } }) } catch (_: RemoteException) {}
     }
     override fun onBind(intent: Intent): IBinder = incoming.binder
