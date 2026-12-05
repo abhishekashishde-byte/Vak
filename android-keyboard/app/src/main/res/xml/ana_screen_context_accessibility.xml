@@ -6,4 +6,3 @@
     android:canRetrieveWindowContent="true"
     android:accessibilityFlags="flagReportViewIds"
     android:description="@string/ana_screen_context_description" />
-

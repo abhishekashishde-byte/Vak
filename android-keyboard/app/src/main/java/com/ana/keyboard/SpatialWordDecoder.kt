@@ -52,4 +52,3 @@ class SpatialWordDecoder(
         return completedWords(limit)
     }
 }
-

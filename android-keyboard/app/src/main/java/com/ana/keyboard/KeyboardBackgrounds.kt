@@ -72,4 +72,3 @@ class BackgroundPresetPreviewView(
         KeyboardBackgrounds.draw(canvas, width, height, presetId, paint)
     }
 }
-

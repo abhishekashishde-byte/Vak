@@ -124,7 +124,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     private var cachedHapticStrengthMs = 6
     private var cachedSoundEnabled = true
     private var cachedInputBadge = "EN"
-    private var cachedTypingBadges = listOf("EN", "DE", "HIN")
+    private var cachedTypingBadges = emptyList<String>()
     private var wordDelete: WordDeleteController? = null
     private var cachedPersonalWords: Set<String> = emptySet()
     private var cachedLearnedCorrections: Map<String, String> = emptyMap()
@@ -1651,7 +1651,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         cachedLearnedCorrections[word.lowercase()]?.let { return it }
         val fast = suggestionEngine.fastResult(word)
         if (fast.highConfidenceTypo) return fast.suggestions.firstOrNull()
-        if (suggestionEngine.isKnownWord(word)) return null
+        if (suggestionEngine.contextBadge() == "HIN" || suggestionEngine.isKnownWord(word)) return null
         spatialWordCorrection(word)?.let { return it }
         if (lastLooksLikeTypo && lastSuggestedWord == word) {
             bestCorrection?.takeIf { !it.equals(word, ignoreCase = true) }?.let { return it }

@@ -32,4 +32,3 @@ class SpatialTouchDecoderTest {
         assertTrue(result[0].probability >= result[1].probability)
     }
 }
-

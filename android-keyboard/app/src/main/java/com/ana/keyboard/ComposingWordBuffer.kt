@@ -35,4 +35,3 @@ class ComposingWordBuffer {
         text.setLength(0)
     }
 }
-

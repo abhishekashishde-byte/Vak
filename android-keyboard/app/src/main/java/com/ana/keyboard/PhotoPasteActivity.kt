@@ -53,4 +53,3 @@ class PhotoPasteActivity : Activity() {
         private const val REQUEST_IMAGE = 83
     }
 }
-

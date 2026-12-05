@@ -171,4 +171,3 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
         layoutParams = LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(42))
     }
 }
-

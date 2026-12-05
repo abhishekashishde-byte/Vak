@@ -16,4 +16,3 @@ object VoiceDictationPolicy {
 
     fun shouldFallbackFromOnDevice(error: Int): Boolean = shouldRecycleRecognizer(error)
 }
-

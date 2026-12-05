@@ -66,4 +66,3 @@ object PrivacyShield {
         return MaskedText(working, replacements)
     }
 }
-

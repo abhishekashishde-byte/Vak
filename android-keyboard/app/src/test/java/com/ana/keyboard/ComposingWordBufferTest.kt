@@ -16,4 +16,3 @@ class ComposingWordBufferTest {
         assertTrue(buffer.isEmpty)
     }
 }
-

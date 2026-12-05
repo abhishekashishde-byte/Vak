@@ -51,4 +51,3 @@ class AnaScreenContextService : AccessibilityService() {
         super.onDestroy()
     }
 }
-

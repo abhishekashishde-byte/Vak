@@ -37,4 +37,3 @@ object EmailSuggestionPolicy {
         return text.takeLast(320).takeLastWhile { TOKEN_CHARS.indexOf(it) >= 0 }
     }
 }
-
