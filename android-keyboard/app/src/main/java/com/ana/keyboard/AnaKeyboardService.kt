@@ -386,7 +386,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
             if (show("redo")) toolbar.addView(actionButton("Redo") { editorActions.context(android.R.id.redo) })
             if (show("select_all")) toolbar.addView(actionButton("Select all") { performSelectAll() })
             if (show("app_ai")) {
-                appAiButton = actionButton(if (isAppAiAllowed()) "AI app ✓" else "AI app off") { toggleCurrentAppAi() }
+                appAiButton = actionButton(if (isAppAiAllowed()) "Cloud app ✓" else "Cloud off") { toggleCurrentAppAi() }
                     .also { toolbar.addView(it) }
             }
             if (show("private")) {
@@ -698,7 +698,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
             suggestionEngine.refreshUserData()
             shortcutCache = KeyboardPrefs.textShortcuts(this)
             refreshQuickClipboard()
-            if (appAiButton != null) appAiButton?.text = if (isAppAiAllowed()) "AI app ✓" else "AI app off"
+            if (appAiButton != null) appAiButton?.text = if (isAppAiAllowed()) "Cloud app ✓" else "Cloud off"
             updateAiAvailability()
             requestSuggestionsSoon()
             mainHandler.postDelayed({
@@ -981,6 +981,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     }
 
     override fun onDeleteGestureStart(): Boolean {
+        if (localWriter != null || localProposal != null) { cancelLocalWriting(); setAiBusy(false) }
         if (isSensitiveField()) return false
         val connection = currentInputConnection ?: return false
         finishLocalComposition(connection)
@@ -1010,6 +1011,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     }
 
     override fun onGlide(trace: AnaKeyboardView.GlideTrace) {
+        if (localWriter != null || localProposal != null) { cancelLocalWriting(); setAiBusy(false) }
         val raw = trace.sequence.lowercase().filter { it.isLetter() }
         if (raw.isBlank() || !KeyboardPrefs.glideTypingEnabled(this)) return
 
@@ -1459,7 +1461,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
 
     private fun applyActiveProposal() {
         localProposal?.let { proposal ->
-            val allowed = !isSensitiveField() && !KeyboardPrefs.incognitoEnabled(this) && isAppAiAllowed()
+            val allowed = !isSensitiveField() && !KeyboardPrefs.incognitoEnabled(this)
             val applied = allowed && proposal.target.apply(currentInputConnection, voiceEditorEpoch, proposal.text)
             cancelLocalWriting()
             clearSuggestions(); refreshShiftFromEditor()
@@ -2134,9 +2136,9 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         val next = !isAppAiAllowed()
         KeyboardPrefs.setAiAllowedForPackage(this, packageName, next)
         if (!next) stopVoiceTyping(false)
-        appAiButton?.text = if (next) "AI app ✓" else "AI app off"
+        appAiButton?.text = if (next) "Cloud app ✓" else "Cloud off"
         updateAiAvailability()
-        showStatus(if (next) "Ana AI enabled for this app" else "Ana AI disabled for this app")
+        showStatus(if (next) "Cloud AI enabled for this app" else "Cloud AI off • Local tools stay on device")
     }
 
     private fun updateAiAvailability() {
@@ -2145,15 +2147,15 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         val incognito = KeyboardPrefs.incognitoEnabled(this)
         if (privateField || incognito) pendingEntitySave = null
         val appAllowed = isAppAiAllowed()
-        if (privateField || incognito || !appAllowed) cancelLocalWriting()
-        localWriterButton?.isEnabled = !privateField && !incognito && appAllowed
+        if (privateField || incognito) cancelLocalWriting()
+        localWriterButton?.isEnabled = !privateField && !incognito
         KeyboardPrivacySession.protectedInput = privateField
         if (::keyboard.isInitialized) keyboard.setLearningAllowed(
             KeyboardPrivacyPolicy.canLearn(privateField, incognito, KeyboardPrefs.personalStorageAvailable(this)))
         aiButtons.forEach { it.isEnabled = !privateField && !incognito && appAllowed }
         if (::targetButton.isInitialized) targetButton.isEnabled = !privateField
         appAiButton?.isEnabled = !privateField
-        appAiButton?.text = if (appAllowed) "AI app ✓" else "AI app off"
+        appAiButton?.text = if (appAllowed) "Cloud app ✓" else "Cloud off"
         voiceButton?.isEnabled = !privateField && !incognito
         if (privateField) {
             dismissSentenceProposal(markChecked = false)
@@ -2164,7 +2166,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
             status.text = "INCOGNITO • learning, clipboard history and Ana AI are off"
         } else if (!appAllowed) {
             dismissSentenceProposal(markChecked = false)
-            status.text = "APP AI OFF • local typing and suggestions only"
+            status.text = "CLOUD AI OFF • Local tools and typing stay on device"
         } else {
             status.text = defaultStatus()
         }
@@ -2625,8 +2627,12 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     }
 
     private fun runLocalWriting(action: LocalWritingPolicy.Action) {
+        if (CloudActivity.aiActive || (explicitAiActionInFlight && localWriter == null && localProposal == null)) {
+            showStatus("Finish or reject the current Cloud AI proposal before starting Local writing"); return
+        }
         cancelLocalWriting()
-        if (isSensitiveField() || KeyboardPrefs.incognitoEnabled(this) || !isAppAiAllowed()) {
+        stopVoiceTyping(false)
+        if (isSensitiveField() || KeyboardPrefs.incognitoEnabled(this)) {
             showStatus("Local writing is paused in this private context"); return
         }
         if (!LocalModelStore.ready(this)) {
@@ -2639,6 +2645,9 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         catch (error: Exception) { finishExplicitAiAction(); showStatus(error.message ?: "Unsupported local request"); return }
         val connection = currentInputConnection ?: run { finishExplicitAiAction(); return }
         val target = LocalWritingTarget(connection, voiceEditorEpoch, source.editorText, source.selected)
+        if (!target.unchanged(currentInputConnection, voiceEditorEpoch)) {
+            finishExplicitAiAction(); showStatus("This editor cannot provide a stable passage for Local writing"); return
+        }
         val epoch = localWriterEpoch
         val client = LocalWriterClient(this)
         localWriter = client
@@ -2649,7 +2658,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
             localWriter = null
             explicitAiActionInFlight = false
             setAiBusy(false)
-            if (isSensitiveField() || KeyboardPrefs.incognitoEnabled(this) || !isAppAiAllowed() || !target.unchanged(currentInputConnection, voiceEditorEpoch)) {
+            if (isSensitiveField() || KeyboardPrefs.incognitoEnabled(this) || !target.unchanged(currentInputConnection, voiceEditorEpoch)) {
                 showStatus("Draft or privacy changed • local result discarded"); return@start
             }
             if (result.error.isNotBlank()) { showStatus(result.error); return@start }

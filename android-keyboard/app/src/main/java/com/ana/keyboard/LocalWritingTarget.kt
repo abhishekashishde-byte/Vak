@@ -8,7 +8,12 @@ class LocalWritingTarget(private val connection: InputConnection, private val ep
     private val before = connection.getTextBeforeCursor(source.length + 64, 0)?.toString()
     private val selection = connection.getSelectedText(0)?.toString().orEmpty()
     private val after = connection.getTextAfterCursor(256, 0)?.toString()
+    private val cursor = cursorPosition()
+    private fun cursorPosition(): Pair<Int, Int>? = connection.getExtractedText(ExtractedTextRequest().apply { hintMaxChars = source.length + 512; hintMaxLines = 12 }, 0)?.let {
+        (it.startOffset + it.selectionStart) to (it.startOffset + it.selectionEnd)
+    }
     fun unchanged(current: InputConnection?, currentEpoch: Long): Boolean = current === connection && epoch == currentEpoch &&
+        cursor != null && cursor == cursorPosition() &&
         before != null && after != null && before == connection.getTextBeforeCursor(source.length + 64, 0)?.toString() &&
         after == connection.getTextAfterCursor(256, 0)?.toString() && selection == connection.getSelectedText(0)?.toString().orEmpty() &&
         (if (selected) selection == source else selection.isEmpty() && before.endsWith(source))

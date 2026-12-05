@@ -8,7 +8,7 @@
   "lease": {
     "owner": "finish-unified-2026-12-05T17:22:27.599Z",
     "started_at": "2026-12-05T17:22:27.599Z",
-    "heartbeat_at": "2026-12-05T17:40:37.992214+00:00",
+    "heartbeat_at": "2026-12-05T17:53:51.643789+00:00",
     "note": "Implementing isolated CPU local-writing runtime and optional pinned model download. All previous acceptance retained. Native/model/full CI validation pending; no APK/version/signing change."
   },
   "automation_id": "Automation_a8ceadf460c08191900197ae35a6b035",
@@ -426,6 +426,20 @@
           "commit": "341bde1b7b142db69e890060e0d31f63c0532a60",
           "conclusion": "failure",
           "detail": "SDK/native toolchain and actual pinned model download/hash/size verification passed. Compilation found llama.cpp current load_mode API and Android Debug.getPss Long type mismatches; correct both. Unit/instrumentation tests did not execute."
+        },
+        {
+          "type": "GitHub Actions",
+          "run_id": 47549229592,
+          "job_id": 145764831976,
+          "commit": "a6f0a0640a43015d605ede2961686543253927d0",
+          "artifact_id": 15945675774,
+          "conclusion": "failure",
+          "unit_tests": 65,
+          "android_instrumentation_tests": 56,
+          "failures": 1,
+          "errors": 0,
+          "skipped": 0,
+          "detail": "All 65 units and 55 of 56 Android tests passed, including actual isolated local English/German grammar and both translation directions, native model loading with no INTERNET permission, real IME inference/Accept, non-destructive editor checks and all prior regressions. Formal rewrite failed a real quality assertion: small model refused a harmless report request. Preserve the failing assertion; separate editing instruction from passage and provide a general formal-tone example. Casual/Concise assertions did not execute after the failed Formal assertion and are not passed. Add actual in-app consent/download/cancellation tests and rerun full checks."
         }
       ],
       "blocking_reason": "Local writing native/model/IME execution is pending CI. Physical-phone microphone/acoustic quality and production on-device speech model/provider download/inference remain unavailable. Stage 5 and stage 6 are incomplete.",

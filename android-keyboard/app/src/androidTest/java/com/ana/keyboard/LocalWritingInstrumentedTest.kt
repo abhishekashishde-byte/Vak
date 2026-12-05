@@ -80,6 +80,30 @@ class LocalWritingInstrumentedTest {
         assertTrue(LocalModelStore.allowedHost("cas-bridge.xethub.hf.co"))
         assertTrue(LocalModelStore.file(context).canonicalPath.startsWith(context.noBackupFilesDir.canonicalPath + "/"))
     }
+    @Test fun explicitInAppDownloadVerifiesAndInstallsActualModel() {
+        assertThrows(IllegalStateException::class.java) { LocalModelStore.download(context, consent = false) }
+        model()
+        val start = SystemClock.elapsedRealtime()
+        LocalModelStore.download(context, consent = true)
+        val end = start + 10 * 60_000
+        while (LocalModelStore.busy && SystemClock.elapsedRealtime() < end) SystemClock.sleep(100)
+        assertFalse("In-app download timed out: ${LocalModelStore.status}", LocalModelStore.busy)
+        assertTrue("Actual in-app model installation failed: ${LocalModelStore.status}", LocalModelStore.status.startsWith("Verified model installed"))
+        assertTrue(LocalModelStore.ready(context))
+        assertEquals(LocalModelStore.BYTES, LocalModelStore.file(context).length())
+        Log.i("AnaLocalWriting", "actualInAppDownload=true sha256Verified=true bytes=${LocalModelStore.BYTES} elapsedMs=${SystemClock.elapsedRealtime() - start}")
+    }
+    @Test fun cancelledModelReplacementPreservesInstalledFile() {
+        model()
+        val before = LocalModelStore.file(context).lastModified()
+        LocalModelStore.download(context, consent = true)
+        LocalModelStore.cancelDownload()
+        val end = SystemClock.elapsedRealtime() + 65_000
+        while (LocalModelStore.busy && SystemClock.elapsedRealtime() < end) SystemClock.sleep(50)
+        assertFalse(LocalModelStore.busy)
+        assertTrue(LocalModelStore.ready(context))
+        assertEquals(before, LocalModelStore.file(context).lastModified())
+    }
     @Test fun editorPreviewAndLateAcceptNeverChangeNewTextOrField() {
         instrumentation.runOnMainSync {
             val editor = EditText(context).apply { setText("Before. She go to school."); setSelection(text.length) }
@@ -103,7 +127,8 @@ class LocalWritingInstrumentedTest {
         var activity: Stage4EditorActivity? = null
         try {
             KeyboardPrefs.setToolbarEnabled(context, true); KeyboardPrefs.setIncognitoEnabled(context, false)
-            KeyboardPrefs.setAiAllowedForPackage(context, context.packageName, true)
+            // Local tools must work with this app's Cloud AI permission off.
+            KeyboardPrefs.setAiAllowedForPackage(context, context.packageName, false)
             context.getSharedPreferences("ana_keyboard_settings", 0).edit().putString("local_writing_language", "en").commit()
             device.executeShellCommand("input keyevent KEYCODE_WAKEUP"); device.executeShellCommand("wm dismiss-keyguard")
             device.executeShellCommand("ime enable com.ana.keyboard/.AnaKeyboardService")
