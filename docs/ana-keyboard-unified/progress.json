@@ -475,6 +475,15 @@
           "failures": 4,
           "skipped": 0,
           "detail": "EN→DE returned mixed language. DE Casual and Concise reached the native deadline. DE Formal failed quality. Optimize native debug inference and clarify translation prompt. All assertions retained."
+        },
+        {
+          "type": "GitHub Actions",
+          "run_id": 47569357403,
+          "attempt": 2,
+          "job_id": 145838244126,
+          "commit": "60fad0e0d1531d7802dab4e94eb3b979496b116c",
+          "conclusion": "failure",
+          "detail": "Three repeatable German writing failures, plus six emulator editor focus/toolbar failures. Revised German prompts with examples independent of the test fixtures; retained assertions."
         }
       ],
       "blocking_reason": "Revised translation prompt and optimized native debug inference await CI. Real offline speech and phone acoustic quality still require a supported physical phone.",
