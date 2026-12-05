@@ -5,7 +5,11 @@
   "base_commit": "4956bd51a7c13fd3bc48f322eedbb03d1f80a90f",
   "delivery_policy": "One final combined APK only after all six stages pass; no intermediate APK delivery",
   "next_stage": 3,
-  "lease": null,
+  "lease": {
+    "owner": "stage-3-entities-autofill",
+    "started_at": "2026-12-05T13:41:51.558Z",
+    "note": "Authorized stage 3 implementation; wait for lease clearance."
+  },
   "automation_id": "Automation_a8ceadf460c08191900197ae35a6b035",
   "stages": [
     {
@@ -98,7 +102,7 @@
     {
       "number": 3,
       "title": "Entities and system inline autofill",
-      "status": "pending",
+      "status": "in_progress",
       "acceptance": [
         "Email capture on typing, paste and field changes; suggestions in empty email fields",
         "Address inputType plus hint recognition, full street/postcode/city and multiline capture",
