@@ -508,9 +508,27 @@
           "failures": 1,
           "skipped": 0,
           "detail": "62 of 63 Android tests passed, including prior editor focus failures. German Casual echoed the formal source. Simplify instruction and demonstrate both pronoun changes and polite indirect request rewriting."
+        },
+        {
+          "type": "GitHub Actions",
+          "run_id": 47580704591,
+          "job_id": 145864243401,
+          "commit": "d3e72e4f678bb9fa6014a8e6719ca94c53ab19f3",
+          "url": "https://github.com/abhishekashishde-byte/Vak/actions/runs/47580704591",
+          "conclusion": "success",
+          "unit_tests": 67,
+          "android_instrumentation_tests": 63,
+          "failures": 0,
+          "skipped": 0,
+          "scope": "Actual local model inference, download and editor integration, scripted speech lifecycle and cumulative Android regressions.",
+          "voice_capability": {
+            "api": 35,
+            "on_device_available": false,
+            "acoustic_accuracy": "NOT_MEASURED"
+          }
         }
       ],
-      "blocking_reason": "Revised translation prompt and optimized native debug inference await CI. Real offline speech and phone acoustic quality still require a supported physical phone.",
+      "blocking_reason": "67 unit and 63 emulator tests passed. No Galaxy S26 Ultra or other supported physical Android device is attached. The API-35 emulator reported no on-device recognizer. Say's real microphone transcription accuracy, punctuation and strict offline inference still require the physical-device comparison in stage-5-say-validation.md. Stage 6 remains gated.",
       "notes": [
         "User-priority voice changes implemented and validated on 11712dd0: independent EN-IN/EN-GB/EN-US/DE-DE/HI-IN selection, 12-second final-result deadline, per-request lifecycle, strict offline engine gate/installed-language checks, explicit OS speech-model download requests, non-destructive live preview, stale-editor protection and guarded raw-transcript fallback.",
         "Recognition remains Android's selected speech service, not Whisper. All 62 unit and 48 emulator tests pass with no skips. Native IME tests use a debug-only scripted speech service; acoustic recognition quality is NOT measured. No actual on-device model download/inference pass is claimed.",
@@ -607,8 +625,8 @@
     }
   ],
   "last_checkpoint": {
-    "at": "2026-12-05T17:10:37.583Z",
-    "code_commit": "11712dd00d73a767e0856ce3edada13db65d5a8a",
-    "summary": "Voice reliability and moving-background additions validated; all 62 unit/48 Android tests pass. Remaining stage-5 runtime and physical-device blockers recorded; no APK delivered."
+    "at": "2026-12-05T23:32:34.649Z",
+    "code_commit": "d3e72e4f678bb9fa6014a8e6719ca94c53ab19f3",
+    "summary": "Recorded passing local-writing and cumulative emulator validation. Say physical-device blocker remains; no APK."
   }
 }
