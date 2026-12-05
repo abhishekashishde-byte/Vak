@@ -5,7 +5,12 @@
   "base_commit": "4956bd51a7c13fd3bc48f322eedbb03d1f80a90f",
   "delivery_policy": "One final combined APK only after all six stages pass; no intermediate APK delivery",
   "next_stage": 5,
-  "lease": null,
+  "lease": {
+    "owner": "finish-unified-2026-12-05T17:22:27.599Z",
+    "started_at": "2026-12-05T17:22:27.599Z",
+    "heartbeat_at": "2026-12-05T17:22:27.599Z",
+    "note": "User requested finishing all remaining work. Continue stage 5 local writing runtime, keep verified voice/media work and all release/data requirements; no APK until completion."
+  },
   "automation_id": "Automation_a8ceadf460c08191900197ae35a6b035",
   "stages": [
     {
