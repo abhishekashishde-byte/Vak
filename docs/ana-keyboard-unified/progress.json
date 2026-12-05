@@ -9,7 +9,7 @@
     "owner": "stage-4-clipboard-emoji-editing-2026-12-05T14:14:58.097Z",
     "started_at": "2026-12-05T14:14:58.097Z",
     "note": "Authorized stage 4 and larger per-entry clipboard text capacity; wait for clearance.",
-    "heartbeat_at": "2026-12-05T15:55:40.357Z"
+    "heartbeat_at": "2026-12-05T16:03:14.671Z"
   },
   "automation_id": "Automation_a8ceadf460c08191900197ae35a6b035",
   "stages": [
@@ -217,11 +217,23 @@
             "p95": 1.65141,
             "samples": 150
           }
+        },
+        {
+          "type": "GitHub Actions",
+          "run_id": 47539036195,
+          "job_id": 145732887346,
+          "commit": "f507cdcf02f2aebcc75f2bb8b8196d6eb48de9eb",
+          "conclusion": "failure",
+          "unit_tests": 60,
+          "android_instrumentation_tests": 37,
+          "failures": 3,
+          "skipped": 0,
+          "detail": "All 60 unit tests and 34 instrumentation tests passed, including metadata-only cleanup/system OTP expiry and live GIF validation. Three real-IME setup failures: receiving editor never gained window focus. Previous identical editor tests passed on 1dac456e. Stabilizing cold-emulator display/lock readiness and adding focus diagnostics; no tests skipped and stage 4 remains in progress."
         }
       ],
       "blocking_reason": null,
       "notes": [
-        "All 60 unit tests and 37 emulator tests passed on 1dac456e. Final metadata-only clipboard cleanup hardening now submitted for CI; stage 4 not yet advanced.",
+        "Latest full rerun requires an emulator window-focus setup fix; retained both passing and failed runs. No new stage or APK delivery until all checks pass.",
         "OTP quick paste is a narrow exception to the protected-field suggestion gate; passwords, no-learning fields, private apps and Incognito still deny all clipboard reads. OTP content is volatile only; only content-free copy timestamps are retained to prevent re-capture."
       ],
       "implementation_commit": "1dac456e43cad0651de5bd6a4c01dc938b25ff41"

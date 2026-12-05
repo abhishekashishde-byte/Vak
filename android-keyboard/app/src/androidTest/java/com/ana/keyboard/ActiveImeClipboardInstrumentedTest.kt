@@ -48,7 +48,17 @@ class ActiveImeClipboardInstrumentedTest {
         device.executeShellCommand("ime enable com.ana.keyboard/.AnaKeyboardService")
         device.executeShellCommand("ime set com.ana.keyboard/.AnaKeyboardService")
         activity = instrumentation.startActivitySync(Intent(context, Stage4EditorActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as Stage4EditorActivity
-        await("Receiving editor never gained window focus") { var focused = false; instrumentation.runOnMainSync { focused = activity.hasWindowFocus() }; focused }
+        try {
+            await("Receiving editor never gained window focus") { var focused = false; instrumentation.runOnMainSync { focused = activity.hasWindowFocus() }; focused }
+        } catch (failure: AssertionError) {
+            val window = device.executeShellCommand("dumpsys window").lines().filter {
+                it.contains("mCurrentFocus") || it.contains("mFocusedApp") || it.contains("mTopFocusedDisplayId") ||
+                    it.contains("mDisplayEnabled") || it.contains("mKeyguard") || it.contains("mScreenOn")
+            }.joinToString("\n")
+            val power = device.executeShellCommand("dumpsys power").lines().filter { it.contains("mWakefulness") || it.contains("mIsPowered") }.joinToString("\n")
+            android.util.Log.e("AnaImeFocus", "screenOn=${device.isScreenOn}\n$window\n$power")
+            throw failure
+        }
         device.wait(Until.findObject(By.clazz(android.widget.EditText::class.java)), 5000)?.click()
         instrumentation.runOnMainSync { activity.showKeyboard() }
         assertTrue(device.wait(Until.hasObject(By.desc("Clipboard")), 8000))
