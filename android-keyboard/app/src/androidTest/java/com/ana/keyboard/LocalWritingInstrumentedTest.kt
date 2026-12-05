@@ -54,18 +54,35 @@ class LocalWritingInstrumentedTest {
         val output = generate(LocalWritingPolicy.Action.CORRECT, "Ich habe ein Frage.", "de")
         assertTrue(output, output.lowercase().contains("eine frage"))
     }
-    @Test fun actualFormalCasualAndConciseRewriting() {
+    @Test fun actualEnglishFormalRewriting() {
         val formal = generate(LocalWritingPolicy.Action.FORMAL, "Hey, send me the report.")
         assertTrue(formal, formal.contains("report", true) && Regex("please|could|kindly|would", RegexOption.IGNORE_CASE).containsMatchIn(formal))
+    }
+    @Test fun actualEnglishCasualRewriting() {
         val casual = generate(LocalWritingPolicy.Action.CASUAL, "I would be grateful if you could send me the report.")
         assertTrue(casual, casual.contains("report", true) && !casual.contains("grateful", true))
+    }
+    @Test fun actualEnglishConciseRewriting() {
         val source = "At this point in time, I would like to ask you to send me the report."
         val concise = generate(LocalWritingPolicy.Action.CONCISE, source)
         assertTrue(concise, concise.contains("report", true) && concise.length < source.length)
     }
+    @Test fun actualGermanFormalRewriting() {
+        val formal = generate(LocalWritingPolicy.Action.FORMAL, "Schick mir den Bericht.", "de")
+        assertTrue(formal, formal.contains("Bericht") && Regex("bitte|könnten|würden", RegexOption.IGNORE_CASE).containsMatchIn(formal))
+    }
+    @Test fun actualGermanCasualRewriting() {
+        val casual = generate(LocalWritingPolicy.Action.CASUAL, "Ich wäre Ihnen dankbar, wenn Sie mir den Bericht senden könnten.", "de")
+        assertTrue(casual, casual.contains("Bericht") && !casual.contains("Ihnen"))
+    }
+    @Test fun actualGermanConciseRewriting() {
+        val source = "Zu diesem Zeitpunkt möchte ich Sie darum bitten, mir den Bericht zu senden."
+        val concise = generate(LocalWritingPolicy.Action.CONCISE, source, "de")
+        assertTrue(concise, concise.contains("Bericht") && concise.length < source.length)
+    }
     @Test fun actualEnglishGermanTranslationBothDirections() {
         val german = generate(LocalWritingPolicy.Action.TRANSLATE, "Good morning.", "en", "de")
-        assertTrue(german, german.contains("Guten Morgen", true))
+        assertTrue(german, german.trim().startsWith("Guten Morgen", true))
         val english = generate(LocalWritingPolicy.Action.TRANSLATE, "Vielen Dank.", "de", "en")
         assertTrue(english, english.contains("thank", true))
     }

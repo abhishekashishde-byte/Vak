@@ -8,7 +8,7 @@
   "lease": {
     "owner": "finish-unified-2026-12-05T17:22:27.599Z",
     "started_at": "2026-12-05T17:22:27.599Z",
-    "heartbeat_at": "2026-12-05T17:53:51.643789+00:00",
+    "heartbeat_at": "2026-12-05T17:55:13.846565+00:00",
     "note": "Implementing isolated CPU local-writing runtime and optional pinned model download. All previous acceptance retained. Native/model/full CI validation pending; no APK/version/signing change."
   },
   "automation_id": "Automation_a8ceadf460c08191900197ae35a6b035",
@@ -450,7 +450,8 @@
         "Settings for toolbar and microphone are reapplied when Android reuses an existing keyboard view. Exact dictation is default when no explicit prior dictation-mode preference exists.",
         "Local grammar/Formal/Casual/Concise rewrite and translation runtime/model integration remain pending. Research confirms AICore foreground/device/language constraints; a keyboard overlay is not proof of eligibility.",
         "Continue remaining stage-5 work while retaining this validated voice implementation. Do not advance to stage 6, deliver an APK or silently omit unavailable runtime/hardware checks.",
-        "Local writing implementation added: isolated no-INTERNET CPU llama.cpp service, explicit pinned/verified Qwen 0.5B Q5 download, EN/DE grammar/Formal/Casual/Concise/translation, review-only replacement and cancellation. Actual native/model/IME tests added; execution pending. Not marked complete."
+        "Local writing implementation added: isolated no-INTERNET CPU llama.cpp service, explicit pinned/verified Qwen 0.5B Q5 download, EN/DE grammar/Formal/Casual/Concise/translation, review-only replacement and cancellation. Actual native/model/IME tests added; execution pending. Not marked complete.",
+        "Actual API-35 isolated CPU inference executed on a6f0a06 with INTERNET denied: English/German grammar and both translation directions plus real IME Accept passed, but Formal refused a harmless request. EN\u2192DE output also added Betreff; tighten translation to reject that prefix. Public fixture native latency was 36.7\u201348.8 seconds, peak RSS 692632\u2013693840 KB. These emulator results are not ARM phone performance or general model quality. Separate EN/DE tone tests so each executes independently; remaining quality and in-app download checks are pending."
       ],
       "partial_implementation_commits": [
         "0abfb18e6001f1c19c00978b06d40786d5591ba2",
