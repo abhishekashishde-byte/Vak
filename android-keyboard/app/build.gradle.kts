@@ -16,6 +16,13 @@ val releaseSigningReady = listOf(
 android {
     namespace = "com.ana.keyboard"
     compileSdk = 37
+    ndkVersion = "28.2.13676358"
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
 
     buildFeatures {
         buildConfig = true
@@ -28,6 +35,9 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = 29
         versionName = "0.21.5"
+        ndk { abiFilters += (providers.gradleProperty("anaAbis").orNull
+            ?: "arm64-v8a,armeabi-v7a,x86_64,x86").split(",") }
+        externalNativeBuild { cmake { cppFlags += "-O2" } }
     }
 
     signingConfigs {

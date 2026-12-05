@@ -36,13 +36,18 @@ class MainActivity : Activity() {
     private var importingBackground = false
     private var modelRecognizer: android.speech.SpeechRecognizer? = null
     private var activePreview: SettingsKeyboardPreviewView? = null
+    private var localModelStatus: TextView? = null
+    private val localModelChanged: () -> Unit = {
+        if (!isDestroyed && currentScreen == "local_writing") localModelStatus?.text = LocalModelStore.status
+    }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         KeyboardPrefs.preparePrivateStorage(this)
-        renderHome()
+        LocalModelStore.addListener(localModelChanged)
+        if (intent.getStringExtra("screen") == "local_writing") renderLocalWriting() else renderHome()
     }
 
     override fun onBackPressed() {
@@ -155,6 +160,7 @@ class MainActivity : Activity() {
         root.addView(menuRow("Themes", themeSummary()) { renderTheme() })
         root.addView(menuRow("Typing", "Auto-correction, smart sentence correction and suggestions") { renderTyping() })
         root.addView(menuRow("Rich input", "Voice typing, clipboard and Writing Tool") { renderRichInput() })
+        root.addView(menuRow("Local writing", "Optional offline correction, tone, shortening and English/German translation") { renderLocalWriting() })
         root.addView(menuRow("Layout & keys", "Keyboard size, one-handed mode, adaptive touch and keys") { renderLayoutKeys() })
         root.addView(menuRow("Sound & vibration", "Key click and vibration strength") { renderSoundVibration() })
         root.addView(menuRow("Dictionary & corrections", "Personal words, shortcuts and learned corrections") { renderDictionary() })
@@ -785,6 +791,40 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun renderLocalWriting() {
+        currentScreen = "local_writing"
+        val root = page("Local writing")
+        root.addView(infoCard("On-device tools", "Correct, Formal, Casual, Concise and English/German translation use the optional local model. Tap Local above the keys, select a tool, then review and Accept or Reject. No cloud fallback and no automatic download."))
+        root.addView(infoCard("Small model, short passages", "Qwen2.5 0.5B Q5 • 522 MB • Apache 2.0. Supports English/German passages up to 400 characters. It can make mistakes or change meaning: review every suggestion. Other languages and acoustic speech recognition are not provided by this model. Requires 64-bit Android, 3 GB RAM and enough available memory. Speed, temperature and battery use vary by device."))
+        val prefs = getSharedPreferences("ana_keyboard_settings", MODE_PRIVATE)
+        listOf("en" to "English", "de" to "German").forEach { (tag, label) ->
+            root.addView(choiceRow(label, "Local passage language", prefs.getString("local_writing_language", "en") == tag) {
+                prefs.edit().putString("local_writing_language", tag).apply(); renderLocalWriting()
+            })
+        }
+        localModelStatus = summary(LocalModelStore.status).also { root.addView(it) }
+        LocalModelStore.hardwareIssue(this)?.let { root.addView(infoCard("Device availability", it)) }
+        root.addView(actionCard("Check installed model") { LocalModelStore.check(this) })
+        root.addView(actionCard("Download / replace model (522 MB)") {
+            android.app.AlertDialog.Builder(this).setTitle("Download optional local model?")
+                .setMessage("Downloads 522 MB from Qwen on Hugging Face using the internet. Mobile data charges may apply. SHA-256 and exact size are checked before installation. No keyboard text is sent. Requires about 1.1 GB free storage.\n\nModel: Qwen2.5-0.5B-Instruct Q5_K_M\nLicense: Apache 2.0\nThe model stays on this device and can be removed here.")
+                .setNegativeButton("Cancel", null).setPositiveButton("Download") { _, _ -> LocalModelStore.download(this, consent = true) }.show()
+        })
+        root.addView(actionCard("Cancel model download") { LocalModelStore.cancelDownload() })
+        root.addView(actionCard("Remove local model") {
+            android.app.AlertDialog.Builder(this).setTitle("Remove the optional model?")
+                .setMessage("Saved words, email/address memory, clipboard and settings are kept.")
+                .setNegativeButton("Keep", null).setPositiveButton("Remove") { _, _ -> LocalModelStore.remove(this) }.show()
+        })
+        root.addView(actionCard("Model and runtime licenses") {
+            val notices = assets.open("local-writing-notices.txt").bufferedReader().use { it.readText() }
+            val view = TextView(this).apply { text = notices; setPadding(dp(16), dp(12), dp(16), dp(12)); textSize = 12f }
+            android.app.AlertDialog.Builder(this).setTitle("Local writing licenses").setView(ScrollView(this).apply { addView(view) }).setPositiveButton("Close", null).show()
+        })
+        root.addView(infoCard("Optional Cloud tools", "Toolbar actions labelled Cloud send text to your configured Ana server over HTTPS. They are separate from Local tools. The local runtime has no INTERNET permission; the download runs only after your consent."))
+        if (!LocalModelStore.ready(this) && !LocalModelStore.busy) LocalModelStore.check(this)
+    }
+
     private fun renderPrivacy() {
         currentScreen = "privacy"
         val root = page("Privacy & Ana")
@@ -822,7 +862,7 @@ class MainActivity : Activity() {
             KeyboardPrefs.setIncognitoEnabled(this, it)
         })
         root.addView(infoCard("Local typing and account sync", "Typing and ordinary predictions run on this device. Signing in enables cloud sync of saved words, corrections and shortcuts; email, address and clipboard memory are excluded from that sync."))
-        root.addView(infoCard("Cloud AI is clearly labelled", "Writing, translation and optional paragraph correction use your Ana server over HTTPS. CLOUD AI stays visible throughout processing. Privacy Shield masks recognized patterns; it does not make these tools offline or end-to-end encrypted."))
+        root.addView(infoCard("Local and Cloud tools", "Local writing runs the optional downloaded model in an isolated process without INTERNET permission. Toolbar tools labelled Cloud and optional paragraph correction use your Ana server over HTTPS. CLOUD AI stays visible throughout processing. Privacy Shield masks recognized patterns; it does not make Cloud tools offline or end-to-end encrypted."))
         root.addView(infoCard("Smart paragraph AI is opt-in", "Cloud paragraph checking is off by default. When enabled, choose Review before replacing or Apply automatically under Typing. Ana still runs safety checks before any paragraph replacement."))
         root.addView(infoCard("Private apps and fields", "Recognized banking, wallet, authenticator and password-manager apps pause cloud tools, voice, learning and clipboard capture. Passwords, recognized OTP fields and Android no-learning fields receive the same protection. App recognition uses package-name rules and cannot identify every private app."))
         root.addView(infoCard("Private fields", "Passwords and no-learning fields disable Ana AI, voice, suggestions and clipboard history. OTP fields allow only short-lived code paste; no learning or history. Private banking/password-manager apps keep all clipboard features off."))
@@ -905,6 +945,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        LocalModelStore.removeListener(localModelChanged)
         modelRecognizer?.destroy(); modelRecognizer = null
         backgroundImporter.shutdown()
         super.onDestroy()

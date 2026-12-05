@@ -8,8 +8,8 @@
   "lease": {
     "owner": "finish-unified-2026-12-05T17:22:27.599Z",
     "started_at": "2026-12-05T17:22:27.599Z",
-    "heartbeat_at": "2026-12-05T17:22:27.599Z",
-    "note": "User requested finishing all remaining work. Continue stage 5 local writing runtime, keep verified voice/media work and all release/data requirements; no APK until completion."
+    "heartbeat_at": "2026-12-05T17:33:27.409309+00:00",
+    "note": "Implementing isolated CPU local-writing runtime and optional pinned model download. All previous acceptance retained. Native/model/full CI validation pending; no APK/version/signing change."
   },
   "automation_id": "Automation_a8ceadf460c08191900197ae35a6b035",
   "stages": [
@@ -404,21 +404,26 @@
           ]
         }
       ],
-      "blocking_reason": "Available API-35 emulator reports no Android on-device speech recognizer. Real-phone microphone/acoustic accuracy and production speech model download/inference cannot be verified here. Local grammar/rewrite/translation runtime and its keyboard-service eligibility/resources/quality remain unimplemented/unverified; stage 5 cannot be marked complete.",
+      "blocking_reason": "Local writing native/model/IME execution is pending CI. Physical-phone microphone/acoustic quality and production on-device speech model/provider download/inference remain unavailable. Stage 5 and stage 6 are incomplete.",
       "notes": [
         "User-priority voice changes implemented and validated on 11712dd0: independent EN-IN/EN-GB/EN-US/DE-DE/HI-IN selection, 12-second final-result deadline, per-request lifecycle, strict offline engine gate/installed-language checks, explicit OS speech-model download requests, non-destructive live preview, stale-editor protection and guarded raw-transcript fallback.",
         "Recognition remains Android's selected speech service, not Whisper. All 62 unit and 48 emulator tests pass with no skips. Native IME tests use a debug-only scripted speech service; acoustic recognition quality is NOT measured. No actual on-device model download/inference pass is claimed.",
         "Per-app Cloud AI-off requires the strict on-device voice path; no standard network-capable recognizer is constructed. Turning app AI off cancels an active voice request.",
         "Settings for toolbar and microphone are reapplied when Android reuses an existing keyboard view. Exact dictation is default when no explicit prior dictation-mode preference exists.",
         "Local grammar/Formal/Casual/Concise rewrite and translation runtime/model integration remain pending. Research confirms AICore foreground/device/language constraints; a keyboard overlay is not proof of eligibility.",
-        "Continue remaining stage-5 work while retaining this validated voice implementation. Do not advance to stage 6, deliver an APK or silently omit unavailable runtime/hardware checks."
+        "Continue remaining stage-5 work while retaining this validated voice implementation. Do not advance to stage 6, deliver an APK or silently omit unavailable runtime/hardware checks.",
+        "Local writing implementation added: isolated no-INTERNET CPU llama.cpp service, explicit pinned/verified Qwen 0.5B Q5 download, EN/DE grammar/Formal/Casual/Concise/translation, review-only replacement and cancellation. Actual native/model/IME tests added; execution pending. Not marked complete."
       ],
       "partial_implementation_commits": [
         "0abfb18e6001f1c19c00978b06d40786d5591ba2",
         "d84604cb7962a70a2e842ad5a8750b879b272ed5",
         "11712dd00d73a767e0856ce3edada13db65d5a8a"
       ],
-      "evidence_document": "docs/ana-keyboard-unified/stage-5-voice-background.md"
+      "evidence_document": "docs/ana-keyboard-unified/stage-5-voice-background.md",
+      "evidence_documents": [
+        "docs/ana-keyboard-unified/stage-5-voice-background.md",
+        "docs/ana-keyboard-unified/stage-5-local-writing.md"
+      ]
     },
     {
       "number": 6,

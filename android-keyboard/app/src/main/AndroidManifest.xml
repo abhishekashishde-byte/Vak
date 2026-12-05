@@ -48,6 +48,9 @@
             android:exported="false"
             android:grantUriPermissions="true" />
 
+        <service android:name=".LocalWriterService" android:process=":local_writer"
+            android:isolatedProcess="true" android:exported="false" android:stopWithTask="true" />
+
 <service
             android:name=".AnaKeyboardService"
             android:exported="true"
