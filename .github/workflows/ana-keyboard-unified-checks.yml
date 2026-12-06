@@ -80,6 +80,9 @@ jobs:
           script: |
             adb shell settings put system screen_off_timeout 1800000
             adb shell svc power stayon true
+            adb shell settings put secure anr_show_background 0
+            adb shell settings put global hide_error_dialogs 1
+            adb shell am force-stop com.android.launcher3
             adb shell input keyevent KEYCODE_WAKEUP
             adb shell wm dismiss-keyguard
             adb shell input keyevent KEYCODE_MENU

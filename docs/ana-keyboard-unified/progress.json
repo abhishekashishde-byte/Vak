@@ -625,8 +625,8 @@
     }
   ],
   "last_checkpoint": {
-    "at": "2026-12-06T10:34:58.551Z",
-    "code_commit": "f1e049ddb49bab654d6ec8826070312f6f8f2ffd",
-    "summary": "S26 Ultra report: keyboard switcher overlaps bottom row. Added clearance, bottom-row touch routing and fast-edge-tap regression. CI pending."
+    "at": "2026-12-06T11:09:22.263Z",
+    "code_commit": "1bd82a2c67aca678e4a2dc9f1e89311314bbb34e",
+    "summary": "Bottom-row suite reached Android device tests. Launcher3 ANR intercepted focus for six UI tests; configure the ephemeral emulator to suppress ANR dialogs. Version 0.22.1 will be signed locally with the existing key after retrieving the unsigned build."
   }
 }

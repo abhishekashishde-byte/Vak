@@ -1,4 +1,4 @@
-name: Ana fresh-install APK
+name: Ana update build for local signing
 on:
   push:
     branches: ['ana/keyboard-unified-2026-12']
@@ -38,23 +38,17 @@ jobs:
           head -n 30000 /tmp/ana-en.txt > android-keyboard/app/src/main/assets/en_freq.txt
           head -n 30000 /tmp/ana-de.txt > android-keyboard/app/src/main/assets/de_freq.txt
 
-      - name: Build and verify fresh-install APK
+      - name: Build aligned update for local signing
         working-directory: android-keyboard
         run: |
           set -euo pipefail
-          umask 077
           gradle :app:assembleRelease --stacktrace
           sdk_bin=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
-          work="$RUNNER_TEMP/ana-fresh"
-          mkdir -p "$work"
-          openssl rand -hex 32 > "$work/password"
-          keytool -genkeypair -storetype PKCS12 -keystore "$work/ana-signing.p12" -storepass:file "$work/password" -alias ana -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=Ana Keyboard"
-          "${sdk_bin%/*}/zipalign" -P 16 -f 4 app/build/outputs/apk/release/app-release-unsigned.apk "$work/aligned.apk"
-          "$sdk_bin" sign --ks "$work/ana-signing.p12" --ks-pass "file:$work/password" --ks-key-alias ana --out "$RUNNER_TEMP/Ana-Keyboard.apk" "$work/aligned.apk"
-          "$sdk_bin" verify --print-certs "$RUNNER_TEMP/Ana-Keyboard.apk"
-          "${sdk_bin%/*}/aapt" dump badging "$RUNNER_TEMP/Ana-Keyboard.apk" | awk '/^package:/{print; good=($0 ~ /name=.com[.]ana[.]keyboard. / && $0 ~ /versionCode=.30. /)} END{exit !good}'
-          sha256sum "$RUNNER_TEMP/Ana-Keyboard.apk"
-          tar -C "$work" -cf "$RUNNER_TEMP/ana-signing.tar" ana-signing.p12 password
+          build_tools="${sdk_bin%/*}"
+          "$build_tools/zipalign" -P 16 -f 4 app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/unsigned.apk"
+          "$build_tools/aapt" dump badging "$RUNNER_TEMP/unsigned.apk" | awk '/^package:/{print; good=($0 ~ /name=.com[.]ana[.]keyboard. / && $0 ~ /versionCode=.31. /)} END{exit !good}'
+          cp "$build_tools/lib/apksigner.jar" "$RUNNER_TEMP/apksigner.jar"
+          tar -C "$RUNNER_TEMP" -cf "$RUNNER_TEMP/ana-sign-input.tar" unsigned.apk apksigner.jar
       - name: Encrypt the APK for private handoff
         run: |
           cat > "$RUNNER_TEMP/ana-recipient.pem" <<'PEM'
@@ -83,13 +77,10 @@ jobs:
           YbaXxAaWwDDCJdXuCHMxxCrMx/GSiffC/LtAMVPZQoH0RmsxJrPRScfCP+WY
           -----END CERTIFICATE-----
           PEM
-          openssl cms -encrypt -binary -aes-256-cbc -in "$RUNNER_TEMP/Ana-Keyboard.apk" -outform DER -out "$RUNNER_TEMP/Ana-Keyboard.apk.cms" "$RUNNER_TEMP/ana-recipient.pem"
-          openssl cms -encrypt -binary -aes-256-cbc -in "$RUNNER_TEMP/ana-signing.tar" -outform DER -out "$RUNNER_TEMP/ana-signing.tar.cms" "$RUNNER_TEMP/ana-recipient.pem"
+          openssl cms -encrypt -binary -aes-256-cbc -in "$RUNNER_TEMP/ana-sign-input.tar" -outform DER -out "$RUNNER_TEMP/ana-sign-input.tar.cms" "$RUNNER_TEMP/ana-recipient.pem"
       - uses: actions/upload-artifact@v4
         with:
           name: ana-signed-handoff
-          path: |
-            ${{ runner.temp }}/Ana-Keyboard.apk.cms
-            ${{ runner.temp }}/ana-signing.tar.cms
+          path: ${{ runner.temp }}/ana-sign-input.tar.cms
           if-no-files-found: error
           retention-days: 1
