@@ -625,8 +625,8 @@
     }
   ],
   "last_checkpoint": {
-    "at": "2026-12-05T23:32:34.649Z",
-    "code_commit": "d3e72e4f678bb9fa6014a8e6719ca94c53ab19f3",
-    "summary": "Recorded passing local-writing and cumulative emulator validation. Say physical-device blocker remains; no APK."
+    "at": "2026-12-06T00:15:43.587Z",
+    "code_commit": "807405b70818274d49396a5180d04902abd76984",
+    "summary": "User authorized one in-place signed update build now, with phone validation after handoff. Require matching package and certificate before delivery. Stages 5 and 6 remain incomplete."
   }
 }

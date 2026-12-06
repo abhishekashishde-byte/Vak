@@ -1,0 +1,100 @@
+name: Ana signed update handoff
+on:
+  push:
+    branches: ['ana/keyboard-unified-2026-12']
+    paths: ['.github/workflows/ana-keyboard-signed-handoff.yml']
+permissions:
+  contents: read
+jobs:
+  signed-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ORG_GRADLE_PROJECT_anaAbis: arm64-v8a,x86_64,armeabi-v7a,x86
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.6.0'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Install pinned native toolchain
+        run: sdkmanager 'ndk;28.2.13676358' 'cmake;3.22.1'
+      - name: Prepare launcher icon
+        run: |
+          mkdir -p android-keyboard/app/src/main/res/drawable-nodpi
+          base64 --decode android-keyboard/app/icon/ana_keyboard_icon.b64 > android-keyboard/app/src/main/res/drawable-nodpi/ana_keyboard_icon.png
+      - name: Prepare offline dictionaries
+        run: |
+          set -euo pipefail
+          mkdir -p android-keyboard/app/src/main/assets
+          curl -fsSL https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/en/en_50k.txt -o /tmp/ana-en.txt
+          curl -fsSL https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/de/de_50k.txt -o /tmp/ana-de.txt
+          head -n 30000 /tmp/ana-en.txt > android-keyboard/app/src/main/assets/en_freq.txt
+          head -n 30000 /tmp/ana-de.txt > android-keyboard/app/src/main/assets/de_freq.txt
+
+      - name: Build signed update
+        working-directory: android-keyboard
+        env:
+          ANA_KEYSTORE_BASE64: ${{ secrets.ANA_KEYSTORE_BASE64 }}
+          ANA_KEYSTORE_PASSWORD: ${{ secrets.ANA_KEYSTORE_PASSWORD }}
+          ANA_KEY_ALIAS: ${{ secrets.ANA_KEY_ALIAS }}
+          ANA_KEY_PASSWORD: ${{ secrets.ANA_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          export ANA_KEYSTORE_PATH="$RUNNER_TEMP/ana-release.jks"
+          trap 'rm -f "$ANA_KEYSTORE_PATH"' EXIT
+          test -n "$ANA_KEYSTORE_BASE64"
+          printf '%s' "$ANA_KEYSTORE_BASE64" | base64 --decode > "$ANA_KEYSTORE_PATH"
+          unset ANA_KEYSTORE_BASE64
+          gradle :app:assembleRelease --stacktrace
+      - name: Verify package and signing certificate
+        run: |
+          set -euo pipefail
+          apk=android-keyboard/app/build/outputs/apk/release/app-release.apk
+          sdk_bin=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
+          cert=$("$sdk_bin" verify --print-certs "$apk" | awk -F ': ' '/Signer #1 certificate SHA-256 digest/{print $2}')
+          test "$cert" = '8d84d0e56fa630afc0d6bbd6ca1d38cb5d63f5328cd10a502898d3c8bb17c580'
+          "${sdk_bin%/*}/aapt" dump badging "$apk" | awk '/^package:/{print; good=($0 ~ /name=.com[.]ana[.]keyboard. / && $0 ~ /versionCode=.30. /)} END{exit !good}'
+          sha256sum "$apk"
+      - name: Encrypt the APK for private handoff
+        run: |
+          cat > "$RUNNER_TEMP/ana-recipient.pem" <<'PEM'
+          -----BEGIN CERTIFICATE-----
+          MIIEGTCCAoGgAwIBAgIUMnWOaZnl14Tlp+PpD+M6GhXTBuMwDQYJKoZIhvcNAQEL
+          BQAwHDEaMBgGA1UEAwwRQW5hLVRlc3QtQXJ0aWZhY3QwHhcNMjYxMjA2MDAxNDI4
+          WhcNMjYxMjEzMDAxNDI4WjAcMRowGAYDVQQDDBFBbmEtVGVzdC1BcnRpZmFjdDCC
+          AaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGBAM33fYeJj+d6auTLKcXPRKiR
+          6qLWSyoJ9ahQuNimZykYRZ1m2ioJaUo+0rlCGnSB9GM9JjmHkmjEy/ONFUe2b6ZL
+          BLZXPabBjCjQzcsWviA5YHW5dgz7igazbyFXdk/3e2wC9V5jfPUZ0tRe03C0MAGe
+          T3YbD7ck5DQf0pTqS+E9UZvF5Lct58/CiFRJhwFe0Cq5shd8o4obztJN+nKZSGy5
+          i3/tpxosMGDV4rVuzT3MvPfcYlCF26Evog+Awj6V5NwTJzblDlYM9u3aDH92lug+
+          AhSZUn4rvLn7ToL2364nLEkgJE2MMXTuTtoWL+0/hAE44Tq/5VUW0TqPBJCyzuuf
+          XJAsOGufNY4b+mdT/7r9w11ECd7cA1XvG8p3TCNn54pgCSUYK59KHDjUMxFyTraT
+          4tEHdt/CpcrovOkexxvNBVNk1AEL/ZoGQLEk571O5sFmkri/vSi0aqEWovwzLlHC
+          KNgRcBQBZVT0ZtEdAP3DhWIzdSd/SdNTsN4+AiNBiwIDAQABo1MwUTAdBgNVHQ4E
+          FgQUmzIAb+le8b+8H2pidq/URQAIHcUwHwYDVR0jBBgwFoAUmzIAb+le8b+8H2pi
+          dq/URQAIHcUwDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAYEAigNx
+          7lqwtdJrR7xL9xf7KhgsYhc0CwpDgMd/rUGcqQyQA/AL6U4t+XS6q23YtVAVut4H
+          x7bFKGFVlwYSCCv+KBp+Fuh9kUIQY8lr63IKni1B0L6qAySZDpbgU89ds9Aey8rB
+          BTdk8myYsOX4QEnmv9Wof6Qdr1HtA1+ZvU/ZW9GAEyFPPgKnxid7eTCN/PtVjKT5
+          Pd7yjEgxHmXsbmmj+UBZU2MmA7RzpmRvd3uNat7VZQKtVGHa2ADzyt07L/NvP3/V
+          8GP4gZEHPCCh1dQ6FXCG5AJRaCHTRcbrbbJ9mkMbPHtOU9IlY6EyQeP1QKJZL1vp
+          KVBBxVgMp9O//YH7d9lPNw+cJIBlPdb/5rywAAWaXgya9waA5wIHbQERY9RQIMHV
+          bwyKySG1bBhq/qqq5veWB4iPR3BurWjUfmFD34Nck+gGlku7sTDlMt7LQ3DKIDGi
+          YbaXxAaWwDDCJdXuCHMxxCrMx/GSiffC/LtAMVPZQoH0RmsxJrPRScfCP+WY
+          -----END CERTIFICATE-----
+          PEM
+          openssl cms -encrypt -binary -aes-256-cbc -in android-keyboard/app/build/outputs/apk/release/app-release.apk -outform DER -out "$RUNNER_TEMP/Ana-Keyboard.apk.cms" "$RUNNER_TEMP/ana-recipient.pem"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ana-signed-handoff
+          path: ${{ runner.temp }}/Ana-Keyboard.apk.cms
+          if-no-files-found: error
+          retention-days: 1
