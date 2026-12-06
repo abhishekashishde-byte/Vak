@@ -102,6 +102,23 @@ class TypingInteractionInstrumentedTest {
         }
     }
 
+    @Test fun bottomEdgeTapsKeepTheirKeysDuringFastTyping() {
+        instrumentation.runOnMainSync {
+            val h = harness()
+            val bottom = h.view.height - 1f
+            val space = h.center("SPACE").first to bottom
+            val enter = h.center("ENTER").first to bottom
+            val time = SystemClock.uptimeMillis()
+            repeat(12) { i ->
+                val t = time + i * 40L
+                val point = if (i % 2 == 0) space else enter
+                h.event(t, MotionEvent.ACTION_DOWN, 0 to point)
+                h.event(t + 20, MotionEvent.ACTION_UP, 0 to point)
+            }
+            assertEquals(List(12) { if (it % 2 == 0) "SPACE" else "ENTER" }, h.keys)
+        }
+    }
+
     @Test fun spaceScrubbingMovesTheCursorWithoutInsertingSpace() {
         instrumentation.runOnMainSync {
             val h = harness()

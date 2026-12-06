@@ -683,35 +683,17 @@ class AnaKeyboardView @JvmOverloads constructor(
         return result
     }
 
-    private fun forgivingSpaceAt(x: Float, y: Float): PlacedKey? {
-        val space = placed.firstOrNull { it.key.code == "SPACE" } ?: return null
-        val rowKeys = placed.filter { it.row == space.row }
-        if (rowKeys.isEmpty()) return null
-
-        val rowTop = rowKeys.minOf { it.rect.top }
-        val rowBottom = rowKeys.maxOf { it.rect.bottom }
-        if (y < rowTop - dp(10f) || y > max(height.toFloat(), rowBottom + dp(10f))) return null
-
-        // Direct taps on another visible bottom-row key remain deliberate.
-        // Everything in the dead space immediately surrounding the spacebar
-        // belongs to Space instead of being decoded as a neighbouring control.
-        val exact = rowKeys.firstOrNull { it.rect.contains(x, y) }
-        if (exact != null) return if (exact.key.code == "SPACE") space else null
-
-        val leftNeighbourRight = rowKeys
-            .filter { it.rect.right <= space.rect.left }
-            .maxOfOrNull { it.rect.right } ?: space.rect.left
-        val rightNeighbourLeft = rowKeys
-            .filter { it.rect.left >= space.rect.right }
-            .minOfOrNull { it.rect.left } ?: space.rect.right
-
-        val captureLeft = minOf(space.rect.left - dp(12f), leftNeighbourRight)
-        val captureRight = maxOf(space.rect.right + dp(12f), rightNeighbourLeft)
-        return if (x in captureLeft..captureRight) space else null
+    private fun bottomRowKeyAt(x: Float, y: Float): PlacedKey? {
+        val lastRow = placed.lastOrNull()?.row ?: return null
+        val keys = placed.filter { it.row == lastRow }
+        if (y < keys.first().rect.top || y >= height) return null
+        if (x < keys.first().rect.left - dp(6f) || x > keys.last().rect.right + dp(6f)) return null
+        return keys.firstOrNull { x >= it.rect.left && x < it.rect.right }
+            ?: keys.minByOrNull { minOf(abs(x - it.rect.left), abs(x - it.rect.right)) }
     }
 
     private fun keyAt(x: Float, y: Float): PlacedKey? {
-        forgivingSpaceAt(x, y)?.let { return it }
+        bottomRowKeyAt(x, y)?.let { return it }
         val candidate = spatialCandidates(x, y).firstOrNull() ?: return null
         return placed.firstOrNull { it.key.code == candidate.code }
     }
@@ -721,6 +703,7 @@ class AnaKeyboardView @JvmOverloads constructor(
         upX: Float,
         upY: Float
     ): List<SpatialTouchDecoder.Candidate> {
+        if (press.item.row == placed.lastOrNull()?.row) return press.candidates
         val movement = hypot(upX - press.downX, upY - press.downY)
         val elapsed = SystemClock.uptimeMillis() - press.downAt
         if (movement > max(dp(24f), touchSlop * 2.8f) || elapsed > 420L) return press.candidates
@@ -885,14 +868,14 @@ class AnaKeyboardView @JvmOverloads constructor(
         val pointerId = event.getPointerId(index)
         val x = event.getX(index)
         val y = event.getY(index)
-        val spaceIntent = forgivingSpaceAt(x, y)
-        val candidates = if (spaceIntent != null) {
-            listOf(SpatialTouchDecoder.Candidate("SPACE", 1f, 0f, false))
+        val bottomIntent = bottomRowKeyAt(x, y)
+        val candidates = if (bottomIntent != null) {
+            listOf(SpatialTouchDecoder.Candidate(bottomIntent.key.code, 1f, 0f, false))
         } else {
             spatialCandidates(x, y)
         }
         val top = candidates.firstOrNull() ?: return null
-        val item = spaceIntent ?: placed.firstOrNull { it.key.code == top.code } ?: return null
+        val item = bottomIntent ?: placed.firstOrNull { it.key.code == top.code } ?: return null
 
         val press = PointerPress(item, x, y, candidates, downAt = event.eventTime)
         pointerPresses[pointerId] = press

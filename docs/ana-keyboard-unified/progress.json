@@ -625,8 +625,8 @@
     }
   ],
   "last_checkpoint": {
-    "at": "2026-12-06T08:14:42.091Z",
-    "code_commit": "ab8757d3f889fe9ca32a6d0d8c01ee53a8aa36c4",
-    "summary": "User approved fresh install with a new signer. Fix stale composing Backspace, tune keyboard proportions and build a private signed fresh-install APK. Device testing pending."
+    "at": "2026-12-06T10:34:58.551Z",
+    "code_commit": "f1e049ddb49bab654d6ec8826070312f6f8f2ffd",
+    "summary": "S26 Ultra report: keyboard switcher overlaps bottom row. Added clearance, bottom-row touch routing and fast-edge-tap regression. CI pending."
   }
 }
