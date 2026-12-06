@@ -795,9 +795,8 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         if (oldSelStart != newSelStart || oldSelEnd != newSelEnd) requestSuggestionsSoon()
         // If the editor/user moved out of Ana's composing region, do not let the
         // next key replace stale text somewhere else in the document.
-        if (!composingBuffer.isEmpty && candidatesStart < 0) {
-            composingBuffer.clear()
-            localCompositionActive = false
+        if (!composingBuffer.isEmpty && (candidatesStart < 0 || newSelStart != newSelEnd || newSelEnd != candidatesEnd)) {
+            currentInputConnection?.let { finishLocalComposition(it) }
         }
     }
 
@@ -1065,20 +1064,6 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         return value
     }
 
-    private fun backspaceLocalComposition(connection: InputConnection): Boolean {
-        if (composingBuffer.isEmpty) return false
-        val value = composingBuffer.backspace()
-        if (value.isEmpty()) {
-            connection.setComposingText("", 1)
-            connection.finishComposingText()
-            localCompositionActive = false
-        } else {
-            localCompositionActive = connection.setComposingText(value, 1)
-        }
-        scheduleTypingIdleUpdate(letter = value.isNotEmpty(), punctuation = false)
-        return true
-    }
-
     override fun onKey(code: String) {
         if (localWriter != null || localProposal != null) { cancelLocalWriting(); setAiBusy(false) }
         if (pendingReplyProposal != null) {
@@ -1126,14 +1111,8 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
                 resetSpatialWord()
                 if (undoLastSentenceCorrection()) return
                 if (undoLastAutoCorrection()) return
-                if (backspaceLocalComposition(connection)) return
-                val selected = connection.getSelectedText(0)?.toString().orEmpty()
-                if (selected.isNotEmpty()) connection.commitText("", 1)
-                else if (!connection.deleteSurroundingTextInCodePoints(1, 0)) {
-                    val previous = connection.getTextBeforeCursor(2, 0)?.toString().orEmpty()
-                    val count = if (previous.isEmpty()) 0 else Character.charCount(previous.codePointBefore(previous.length))
-                    if (count > 0) connection.deleteSurroundingText(count, 0)
-                }
+                finishLocalComposition(connection)
+                editorActions.backspace()
                 refreshShiftFromEditor()
                 showTypedWordCandidate()
                 requestSuggestionsSoon()

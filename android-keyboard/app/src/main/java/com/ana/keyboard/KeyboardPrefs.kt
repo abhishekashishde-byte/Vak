@@ -787,7 +787,7 @@ object KeyboardPrefs {
     fun oneHandedWidthPercent(context: Context): Int = prefs(context).getInt(KEY_ONE_HANDED_WIDTH, 78).coerceIn(68, 92)
     fun setOneHandedWidthPercent(context: Context, value: Int) = prefs(context).edit().putInt(KEY_ONE_HANDED_WIDTH, value.coerceIn(68, 92)).apply()
 
-    fun keyGapDp(context: Context): Int = prefs(context).getInt(KEY_KEY_GAP, 5).coerceIn(2, 9)
+    fun keyGapDp(context: Context): Int = prefs(context).getInt(KEY_KEY_GAP, 4).coerceIn(2, 9)
     fun setKeyGapDp(context: Context, value: Int) = prefs(context).edit().putInt(KEY_KEY_GAP, value.coerceIn(2, 9)).apply()
 
     fun keyRadiusDp(context: Context): Int = prefs(context).getInt(KEY_KEY_RADIUS, 7).coerceIn(3, 18)

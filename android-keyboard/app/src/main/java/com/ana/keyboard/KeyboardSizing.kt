@@ -52,9 +52,9 @@ object KeyboardSizing {
             }
         } else {
             when (portraitSize(context)) {
-                "Small" -> 250
-                "Large" -> 350
-                else -> 300
+                "Small" -> 222
+                "Large" -> 290
+                else -> 252
             }
         }
     }
@@ -63,9 +63,9 @@ object KeyboardSizing {
         val landscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         if (landscape) return 18
         return when (portraitSize(context)) {
-            "Small" -> 34
-            "Large" -> 42
-            else -> 38
+            "Small" -> 8
+            "Large" -> 12
+            else -> 10
         }
     }
 
