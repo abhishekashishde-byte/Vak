@@ -38,7 +38,7 @@ jobs:
           head -n 30000 /tmp/ana-en.txt > android-keyboard/app/src/main/assets/en_freq.txt
           head -n 30000 /tmp/ana-de.txt > android-keyboard/app/src/main/assets/de_freq.txt
 
-      - name: Build aligned update for local signing
+      - name: Build aligned Ana 0.22.3 update for local signing
         working-directory: android-keyboard
         run: |
           set -euo pipefail

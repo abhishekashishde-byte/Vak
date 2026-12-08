@@ -97,7 +97,6 @@ class LocalSuggestionEngine(
             }
             val continuation = when {
                 result.suggestions.isNotEmpty() && !isKnownWord(lower) -> result.suggestions.firstOrNull()
-                result.suggestions.isEmpty() && isKnownWord(lower) -> lower
                 else -> null
             }
             val preceding = NextWordContext.words(history).dropLast(1).lastOrNull()
