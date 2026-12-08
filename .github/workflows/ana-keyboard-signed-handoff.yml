@@ -46,7 +46,7 @@ jobs:
           sdk_bin=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
           build_tools="${sdk_bin%/*}"
           "$build_tools/zipalign" -P 16 -f 4 app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/unsigned.apk"
-          "$build_tools/aapt" dump badging "$RUNNER_TEMP/unsigned.apk" | awk '/^package:/{print; good=($0 ~ /name=.com[.]ana[.]keyboard. / && $0 ~ /versionCode=.31. /)} END{exit !good}'
+          "$build_tools/aapt" dump badging "$RUNNER_TEMP/unsigned.apk" | awk '/^package:/{print; good=($0 ~ /name=.com[.]ana[.]keyboard. / && $0 ~ /versionCode=.32. /)} END{exit !good}'
           cp "$build_tools/lib/apksigner.jar" "$RUNNER_TEMP/apksigner.jar"
           tar -C "$RUNNER_TEMP" -cf "$RUNNER_TEMP/ana-sign-input.tar" unsigned.apk apksigner.jar
       - name: Encrypt the APK for private handoff
