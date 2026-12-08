@@ -274,7 +274,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
             // When the current word is complete and familiar, show next-word
             // choices immediately; users should not need to type a space first.
             val history = currentInputConnection?.getTextBeforeCursor(220, 0)?.toString().orEmpty()
-            if (CoreLexicon.nextWordsContext(history, cachedInputBadge).isNotEmpty()) {
+            if (plainTextEmailEntries().isEmpty() && CoreLexicon.nextWordsContext(history, cachedInputBadge).isNotEmpty()) {
                 suggestionEngine.requestNext(word, history)
             } else {
                 suggestionEngine.request(word, history)
@@ -434,6 +434,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
                     setTextColor(Color.WHITE)
                     gravity = Gravity.CENTER
                     maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
                     setPadding(dp(5), 0, dp(5), 0)
                     contentDescription = "Suggestion ${index + 1}"
                     setOnClickListener { applySuggestionEntry(index) }
@@ -1168,7 +1169,8 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
             FormMemory.suggestions(this, category, prefix).forEach {
                 entries += SuggestionEntry(it.replace('\n', ' '), it, SuggestionKind.ENTITY, entityCategory = category)
             }
-        } else if (emailPrefix != null) {
+        } else if (emailPrefix != null && (category == "email" || currentEmailPrefix() != null ||
+                !cachedWordSuggestionsEnabled || currentWord() == null)) {
             KeyboardPrefs.emailSuggestions(this, emailPrefix, 3).forEach {
                 entries += SuggestionEntry(it, it, SuggestionKind.ENTITY, entityCategory = "email")
             }
@@ -1187,6 +1189,15 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
             return true
         }
         return false
+    }
+
+    private fun plainTextEmailEntries(): List<SuggestionEntry> {
+        if (FormMemory.category(currentInputEditorInfo) != null) return emptyList()
+        val prefix = currentEmailPrefix(allowSavedPrefix = true) ?: return emptyList()
+        if ('@' in prefix) return emptyList()
+        return KeyboardPrefs.emailSuggestions(this, prefix, 1).map {
+            SuggestionEntry(it, it, SuggestionKind.ENTITY, entityCategory = "email")
+        }
     }
 
     private fun rememberFormField(connection: InputConnection) {
@@ -1227,7 +1238,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
             clearSuggestions()
             return
         }
-        showEntries(listOf(SuggestionEntry(word, word, SuggestionKind.WORD)))
+        showEntries(listOf(SuggestionEntry(word, word, SuggestionKind.WORD)) + plainTextEmailEntries())
     }
 
     private fun lastCompletedWord(): String? {
@@ -1605,9 +1616,13 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
 
         val emoji = (listOf(suggestionEngine.contextBadge()) + cachedTypingBadges).distinct()
             .firstNotNullOfOrNull { CoreLexicon.emojiForWord(word, it) }
+        val emails = plainTextEmailEntries()
         val entries = mutableListOf(SuggestionEntry(word, word, SuggestionKind.WORD))
-        clean.take(if (emoji != null) 1 else 2).forEach { entries += SuggestionEntry(it, it, SuggestionKind.WORD) }
-        if (emoji != null && entries.size < 3) entries += SuggestionEntry(emoji, emoji, SuggestionKind.EMOJI)
+        clean.take(if (emails.isNotEmpty() || emoji != null) 1 else 2).forEach {
+            entries += SuggestionEntry(adjustCase(word, it), it, SuggestionKind.WORD)
+        }
+        if (emails.isNotEmpty()) entries += emails.take(3 - entries.size)
+        else if (emoji != null && entries.size < 3) entries += SuggestionEntry(emoji, emoji, SuggestionKind.EMOJI)
         showEntries(entries)
     }
 

@@ -76,9 +76,13 @@ class LocalSuggestionEngine(
             if (order.isNotEmpty()) inferred = order.first()
             val lower = clean.lowercase()
             val fast = fastResult(clean)
+            val personalCompletions = personalWords.asSequence()
+                .filter { it.length > lower.length && it.startsWith(lower) }
+                .sortedWith(compareBy<String> { it.length }.thenBy { it }).take(2).toList()
             val result = when {
                 lower in personalWords -> CoreLexicon.Result(emptyList(), false)
                 fast.suggestions.isNotEmpty() -> fast
+                personalCompletions.isNotEmpty() -> CoreLexicon.Result(personalCompletions, false)
                 isKnownWord(lower) -> CoreLexicon.Result(emptyList(), false)
                 else -> {
                     val candidates = order.flatMap { language ->
