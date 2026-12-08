@@ -216,6 +216,12 @@ object CoreLexicon {
                 else -> emptyList()
             }
             else -> when {
+                badge == "EN" && words.takeLast(3) == listOf("what", "do", "you") -> listOf("want", "think", "have")
+                badge == "EN" && words.takeLast(3) == listOf("what", "are", "you") -> listOf("doing", "thinking", "looking")
+                badge == "EN" && words.takeLast(3) == listOf("what", "did", "you") -> listOf("say", "do", "think")
+                badge == "EN" && words.takeLast(2) == listOf("what", "do") -> listOf("you", "we", "they")
+                badge == "EN" && words.takeLast(2) == listOf("what", "is") -> listOf("the", "your", "this")
+                badge == "EN" && words.last() == "what" -> listOf("do", "is", "are")
                 tail.endsWith("i totally and") -> listOf("I", "we", "the")
                 tail.endsWith("i totally") -> listOf("agree", "understand", "love")
                 tail.endsWith("happy returns of the") -> listOf("day", "year")
