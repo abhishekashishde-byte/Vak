@@ -47,7 +47,7 @@ object KeyboardSizing {
         return if (landscape) {
             when (landscapeSize(context)) {
                 "Medium" -> 250
-                "Large" -> 282
+                "Large" -> 482
                 else -> 222
             }
         } else {
@@ -61,11 +61,11 @@ object KeyboardSizing {
 
     fun bottomSpacerDp(context: Context): Int {
         val landscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        if (landscape) return 18
+        if (landscape) return 26
         return when (portraitSize(context)) {
-            "Small" -> 24
+            "Small" -> 44
             "Large" -> 28
-            else -> 26
+            else -> 46
         }
     }
 

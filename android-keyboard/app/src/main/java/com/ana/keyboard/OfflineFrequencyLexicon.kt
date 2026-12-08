@@ -73,6 +73,16 @@ class OfflineFrequencyLexicon(private val context: Context) {
         return CoreLexicon.Result(words, confident)
     }
 
+    fun completion(prefix: String, badge: String, allowPlural: Boolean): String? {
+        if (prefix.length !in 3..16) return null
+        val buckets = dictionary(badge)?.byFirstAndLength?.get(prefix.first()) ?: return null
+        return (prefix.length + 1..prefix.length + 5).asSequence()
+            .flatMap { buckets[it].orEmpty().asSequence() }
+            .filter { it.word.startsWith(prefix) }
+            .filter { allowPlural || (it.word != "${prefix}s" && it.word != "${prefix}es") }
+            .maxByOrNull { it.frequency }?.word
+    }
+
     /** Decode against the actual finger path instead of every crossed key. */
     fun decodeGlide(trace: AnaKeyboardView.GlideTrace, badge: String): String? {
         val points = trace.points

@@ -95,7 +95,20 @@ class LocalSuggestionEngine(
                     merged.copy(highConfidenceTypo = TypingQualityPolicy.allowAutomaticCorrection(inferred, clean, merged.highConfidenceTypo))
                 }
             }
-            if (requests.get() == token && generation.get() == version) onResult(clean, result.suggestions, result.highConfidenceTypo)
+            val continuation = when {
+                result.highConfidenceTypo -> result.suggestions.firstOrNull()
+                result.suggestions.isEmpty() && isKnownWord(lower) -> lower
+                else -> null
+            }
+            val preceding = NextWordContext.words(history).dropLast(1).lastOrNull()
+            val completion = continuation?.let { prefix ->
+                order.firstNotNullOfOrNull { language ->
+                    offline.completion(prefix, language, allowPlural = language != "EN" || preceding !in setOf("a", "an"))
+                }
+            }
+            val choices = if (completion == null) result.suggestions else
+                (result.suggestions.take(1) + completion + result.suggestions.drop(1)).distinct()
+            if (requests.get() == token && generation.get() == version) onResult(clean, choices, result.highConfidenceTypo)
         }
     }
 

@@ -64,6 +64,12 @@ class MultilingualTypingInstrumentedTest {
         }
     }
 
+    @Test fun offlineCompletionsUseTheWordFamilyInSingularContext() {
+        val lexicon = OfflineFrequencyLexicon(context)
+        val completion = lexicon.completion("option", "EN", allowPlural = false)
+        assertEquals("optional", completion)
+    }
+
     @Test fun glideCandidatesUseActualGeometryAcrossEnabledLanguages() {
         val engine = LocalSuggestionEngine(context, { _, _, _ -> })
         try {

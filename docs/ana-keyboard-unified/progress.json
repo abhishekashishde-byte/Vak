@@ -638,6 +638,14 @@
       "Offer saved email matches from an unfinished local-part prefix in ordinary text, including omitted dots, hyphens, and underscores. Tap fills the matching token; unmatched prefixes fall through to word suggestions.",
       "Learn and rank up to three prior words across enabled languages. Sentence boundaries reset context. Validate multilingual situations beyond the screenshots."
     ],
-    "remaining": "Verify on Samsung search and ordinary editors, and verify saved suggestions in actual target forms. Preserve no-personalized-learning and opt-in gates."
+    "remaining": "Verify on Samsung search and ordinary editors, and verify saved suggestions in actual target forms. Preserve no-personalized-learning and opt-in gates.",
+    "bottom_row_and_word_family": {
+      "status": "ci_pending",
+      "reported": "Galaxy S26 Ultra can miss bottom row taps; correction choices for ootion include unrelated potion.",
+      "changes": [
+        "Add 20 dp of portrait bottom clearance and 8 dp in landscape without shrinking the keys.",
+        "Offer a frequency-ranked continuation of a confident corrected stem before unrelated alternatives, and filter simple English plurals after a or an."
+      ]
+    }
   }
 }
