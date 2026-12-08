@@ -33,8 +33,8 @@ android {
         minSdk = 28
         targetSdk = 37
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 32
-        versionName = "0.22.2"
+        versionCode = 33
+        versionName = "0.22.3"
         ndk { abiFilters += (providers.gradleProperty("anaAbis").orNull
             ?: "arm64-v8a,armeabi-v7a,x86_64,x86").split(",") }
         externalNativeBuild { cmake { cppFlags += "-O2" } }
