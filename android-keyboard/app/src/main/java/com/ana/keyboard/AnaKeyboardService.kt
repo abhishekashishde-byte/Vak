@@ -1161,7 +1161,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         val connection = currentInputConnection ?: return false
         entitySession.refresh(false)?.let { pendingEntitySave = it }
         val category = FormMemory.category(currentInputEditorInfo)
-        val emailPrefix = currentEmailPrefix()
+        val emailPrefix = currentEmailPrefix(allowSavedPrefix = true)
         val entries = mutableListOf<SuggestionEntry>()
         if (category != null && category != "email") {
             val prefix = connection.getTextBeforeCursor(513, 0)?.toString().orEmpty()
@@ -1182,7 +1182,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
                 entries.add(0, SuggestionEntry("Save $preview?", candidate.value, SuggestionKind.SAVE_ENTITY, entityCategory = candidate.category))
             }
         }
-        if (entries.isNotEmpty() || category != null || emailPrefix != null) {
+        if (entries.isNotEmpty() || category != null || emailPrefix?.contains('@') == true) {
             showEntries(entries.take(3))
             return true
         }
@@ -1196,12 +1196,11 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         EntityEditor.readField(connection)?.let { FormMemory.remember(this, category, it) }
     }
 
-    private fun currentEmailPrefix(): String? {
+    private fun currentEmailPrefix(allowSavedPrefix: Boolean = false): String? {
         if (isSensitiveField() || KeyboardPrefs.incognitoEnabled(this) || !KeyboardPrefs.entitySuggestionsEnabled(this)) return null
         val before = currentInputConnection?.getTextBeforeCursor(320, 0)?.toString().orEmpty()
         EmailSuggestionPolicy.prefixAtCursor(before, isEmailField())?.let { return it }
-        val token = before.takeLastWhile(EntityEditor::emailCharacter)
-        return token.takeIf { it.length >= 2 && KeyboardPrefs.emailSuggestions(this, it, 1).isNotEmpty() }
+        return if (allowSavedPrefix) EmailSuggestionPolicy.savedPrefixAtCursor(before) else null
     }
 
     private fun rememberEmailAtCursor(connection: InputConnection) {
@@ -1668,6 +1667,10 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
                 if (isSensitiveField() || KeyboardPrefs.incognitoEnabled(this) || !KeyboardPrefs.entitySuggestionsEnabled(this) || !FormMemory.categoryAllowed(this, entry.entityCategory)) return
                 val category = FormMemory.category(currentInputEditorInfo)
                 if (category != null && category != entry.entityCategory) return
+                if (entry.entityCategory == "email" && category == null) {
+                    val prefix = currentEmailPrefix(allowSavedPrefix = true) ?: return
+                    if (!EmailSuggestionPolicy.matchesSavedAddress(entry.value, prefix)) return
+                }
                 finishLocalComposition(connection)
                 if (EntityEditor.replace(connection, entry.value, wholeField = category != null)) {
                     if (entry.entityCategory == "email") KeyboardPrefs.rememberEmail(this, entry.value)

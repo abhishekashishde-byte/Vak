@@ -32,6 +32,17 @@ object EmailSuggestionPolicy {
         return token
     }
 
+    fun savedPrefixAtCursor(textBeforeCursor: String): String? =
+        trailingToken(textBeforeCursor).takeIf { it.length in 2..64 && '@' !in it }
+
+    fun matchesSavedAddress(address: String, prefix: String): Boolean {
+        if (address.startsWith(prefix, ignoreCase = true)) return true
+        if ('@' in prefix) return false
+        val compact = prefix.filterNot { it in "._-" }
+        return compact.length >= 3 && address.substringBefore('@')
+            .filterNot { it in "._-" }.startsWith(compact, ignoreCase = true)
+    }
+
     private fun trailingToken(text: String): String {
         if (text.isEmpty()) return ""
         return text.takeLast(320).takeLastWhile { TOKEN_CHARS.indexOf(it) >= 0 }

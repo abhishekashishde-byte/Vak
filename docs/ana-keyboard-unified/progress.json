@@ -634,7 +634,8 @@
     "reported": "Galaxy S26 Ultra leaves goood/yhing/wuth unchanged and saved suggestions are missing.",
     "changes": [
       "Add explicit fast-path corrections for the reported English slips.",
-      "Normalize camelCase and underscore editor metadata and share email classification between capture and suggestion paths."
+      "Normalize camelCase and underscore editor metadata and share email classification between capture and suggestion paths.",
+      "Offer saved email matches from an unfinished local-part prefix in ordinary text, including omitted dots, hyphens, and underscores. Tap fills the matching token; unmatched prefixes fall through to word suggestions."
     ],
     "remaining": "Verify on Samsung search and ordinary editors, and verify saved suggestions in actual target forms. Preserve no-personalized-learning and opt-in gates."
   }

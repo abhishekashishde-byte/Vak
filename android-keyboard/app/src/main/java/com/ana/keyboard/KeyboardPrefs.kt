@@ -667,7 +667,7 @@ object KeyboardPrefs {
         val cleanPrefix = prefix.trim().lowercase().take(160)
         return learnedEmails(context)
             .asSequence()
-            .filter { cleanPrefix.isEmpty() || it.address.lowercase().startsWith(cleanPrefix) }
+            .filter { EmailSuggestionPolicy.matchesSavedAddress(it.address, cleanPrefix) }
             .sortedWith(
                 compareByDescending<LearnedEmail> { it.useCount }
                     .thenByDescending { it.lastUsedAt }

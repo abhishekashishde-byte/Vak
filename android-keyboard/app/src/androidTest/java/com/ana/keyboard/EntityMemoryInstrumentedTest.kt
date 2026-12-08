@@ -59,6 +59,24 @@ class EntityMemoryInstrumentedTest {
         assertFalse(raw.contains("alex.mueller@gmail.com"))
     }
 
+    @Test fun savedEmailCompletesFromAnUnfinishedNameInPlainText() {
+        KeyboardPrefs.setWordSuggestionsEnabled(context, false)
+        val address = "alex.mueller@example.com"
+        KeyboardPrefs.rememberEmail(context, address)
+        val prefix = EmailSuggestionPolicy.savedPrefixAtCursor("Send to alexmu")!!
+        assertEquals(listOf(address), KeyboardPrefs.emailSuggestions(context, prefix))
+        assertTrue(KeyboardPrefs.emailSuggestions(context, "different").isEmpty())
+        assertNull(EmailSuggestionPolicy.savedPrefixAtCursor("Send to "))
+        instrumentation.runOnMainSync {
+            val message = editor("Send to alexmu please")
+            message.setSelection("Send to alexmu".length)
+            assertTrue(EntityEditor.replace(connection(message), address, false))
+            assertEquals("Send to alex.mueller@example.com please", message.text.toString())
+        }
+        KeyboardPrefs.setIncognitoEnabled(context, true)
+        assertTrue(KeyboardPrefs.emailSuggestions(context, prefix).isEmpty())
+    }
+
     @Test fun typedEmailSnapshotSurvivesOldConnectionBecomingUnavailable() {
         instrumentation.runOnMainSync {
             var active = true
