@@ -96,7 +96,7 @@ class LocalSuggestionEngine(
                 }
             }
             val continuation = when {
-                result.highConfidenceTypo -> result.suggestions.firstOrNull()
+                result.suggestions.isNotEmpty() && !isKnownWord(lower) -> result.suggestions.firstOrNull()
                 result.suggestions.isEmpty() && isKnownWord(lower) -> lower
                 else -> null
             }
