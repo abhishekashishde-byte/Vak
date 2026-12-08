@@ -6,11 +6,13 @@ object EntityPolicy {
     data class Candidate(val category: String, val value: String)
 
     fun category(hint: String, email: Boolean = false, postal: Boolean = false, phone: Boolean = false): String? {
-        val text = hint.lowercase()
+        val text = hint.replace(Regex("([a-z0-9])([A-Z])"), "$1 $2")
+            .replace('_', ' ')
+            .lowercase()
         fun matches(pattern: String) = Regex(pattern).containsMatchIn(text)
         return when {
             matches("\\biban\\b") -> "iban"
-            email || matches("\\b(e-?mail|email[ -]?address)\\b") -> "email"
+            email || matches("\\b(e[ -]?mail|mail[ -]?address)\\b") -> "email"
             matches("\\b(postleitzahl|plz|postal[ -]?code|zip[ -]?code)\\b") -> "postcode"
             matches("\\b(stadt|city|ort|wohnort|town)\\b") -> "city"
             matches("\\b(straße|strasse|street|address[ -]?line|anschrift)\\b") -> "street"

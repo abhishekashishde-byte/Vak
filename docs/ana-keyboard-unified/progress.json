@@ -628,5 +628,14 @@
     "at": "2026-12-06T11:09:22.263Z",
     "code_commit": "1bd82a2c67aca678e4a2dc9f1e89311314bbb34e",
     "summary": "Bottom-row suite reached Android device tests. Launcher3 ANR intercepted focus for six UI tests; configure the ephemeral emulator to suppress ANR dialogs. Version 0.22.1 will be signed locally with the existing key after retrieving the unsigned build."
+  },
+  "typing_entity_followup": {
+    "status": "ci_pending",
+    "reported": "Galaxy S26 Ultra leaves goood/yhing/wuth unchanged and saved suggestions are missing.",
+    "changes": [
+      "Add explicit fast-path corrections for the reported English slips.",
+      "Normalize camelCase and underscore editor metadata and share email classification between capture and suggestion paths."
+    ],
+    "remaining": "Verify on Samsung search and ordinary editors, and verify saved suggestions in actual target forms. Preserve no-personalized-learning and opt-in gates."
   }
 }

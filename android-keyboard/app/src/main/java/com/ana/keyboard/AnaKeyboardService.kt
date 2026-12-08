@@ -2078,23 +2078,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         return ClipboardPolicy.isOtpField(listOfNotNull(info.hintText?.toString(), info.label?.toString(), info.fieldName, info.privateImeOptions).joinToString(" "))
     }
 
-    private fun isEmailField(): Boolean {
-        val info = currentInputEditorInfo ?: return false
-        val inputType = info.inputType
-        val klass = inputType and InputType.TYPE_MASK_CLASS
-        if (klass == InputType.TYPE_CLASS_TEXT) {
-            val variation = inputType and InputType.TYPE_MASK_VARIATION
-            if (
-                variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS ||
-                variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS
-            ) return true
-        }
-
-        val hint = listOfNotNull(info.hintText?.toString(), info.label?.toString(), info.fieldName)
-            .joinToString(" ")
-            .lowercase()
-        return Regex("""\b(e-?mail|email[ -]?address|mail[ -]?address)\b""").containsMatchIn(hint)
-    }
+    private fun isEmailField(): Boolean = FormMemory.category(currentInputEditorInfo) == "email"
 
     private fun isSensitiveField(): Boolean {
         val info = currentInputEditorInfo
