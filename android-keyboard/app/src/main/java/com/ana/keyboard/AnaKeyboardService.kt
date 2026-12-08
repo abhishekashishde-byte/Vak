@@ -1253,12 +1253,14 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
     }
 
     private fun learnTransitionFromContext() {
-        val words = recentWordsBeforeCursor()
-        if (words.size == 2 && !isSensitiveField() && !KeyboardPrefs.incognitoEnabled(this)) {
-            suggestionEngine.learnTransition(words[0], words[1])
-            val context = currentInputConnection?.getTextBeforeCursor(220, 0)?.toString().orEmpty()
-            val recent = Regex("[\\p{L}']{2,}").findAll(context).map { it.value }.toList().takeLast(3)
-            if (recent.size == 3) suggestionEngine.learnTransition(recent[0] + " " + recent[1], recent[2])
+        if (isSensitiveField() || KeyboardPrefs.incognitoEnabled(this)) return
+        val history = currentInputConnection?.getTextBeforeCursor(220, 0)?.toString().orEmpty()
+        if ('@' in history.takeLastWhile { !it.isWhitespace() }) return
+        val words = NextWordContext.words(history)
+        if (words.size < 2) return
+        for (size in 1 until words.size) {
+            val prefix = words.dropLast(1).takeLast(size).joinToString(" ")
+            suggestionEngine.learnTransition(prefix, words.last())
         }
     }
 

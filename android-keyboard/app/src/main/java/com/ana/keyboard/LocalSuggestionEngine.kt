@@ -107,12 +107,13 @@ class LocalSuggestionEngine(
         worker.execute {
             val order = TypingLanguagePolicy.languageOrder(history, active, ::knows)
             if (order.isNotEmpty()) inferred = order.first()
-            val recent = Regex("[\\p{L}']+").findAll(history.lowercase()).map { it.value }.toList().takeLast(3)
-            val phraseKey = recent.takeLast(2).joinToString(" ")
-            val combined = order.flatMap { language ->
-                val phrase = if (recent.size >= 2) KeyboardPrefs.nextWordSuggestions(context, phraseKey, language, 3) else emptyList()
-                phrase + CoreLexicon.nextWordsContext(history, language, 3) + KeyboardPrefs.nextWordSuggestions(context, clean, language, 3)
-            }.distinctBy { it.lowercase() }.take(3)
+            val words = NextWordContext.words(history)
+            val combined = NextWordContext.rank(
+                words, order,
+                learned = { key, language -> KeyboardPrefs.nextWordSuggestions(context, key, language, 3) },
+                phrase = { language -> CoreLexicon.nextWordsContext(history, language, includeGeneric = false) },
+                generic = { language -> CoreLexicon.nextWords(clean, language) }
+            )
             if (requests.get() == token && generation.get() == version) onNextResult(clean, combined)
         }
     }

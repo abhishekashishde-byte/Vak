@@ -202,9 +202,8 @@ object CoreLexicon {
      * Sentence-aware local prediction. Phrase matches outrank generic one-word
      * transitions; no text is sent to a server.
      */
-    fun nextWordsContext(history: String, badge: String, max: Int = 3): List<String> {
-        val words = Regex("[\\p{L}']+").findAll(history.lowercase())
-            .map { it.value }.toList().takeLast(5)
+    fun nextWordsContext(history: String, badge: String, max: Int = 3, includeGeneric: Boolean = true): List<String> {
+        val words = NextWordContext.words(history)
         if (words.isEmpty()) return emptyList()
         val tail = words.joinToString(" ")
         val phrase = when (badge) {
@@ -236,7 +235,8 @@ object CoreLexicon {
                 else -> emptyList()
             }
         }
-        return (phrase + nextWords(words.last(), badge, max)).distinctBy { it.lowercase() }.take(max)
+        val fallback = if (includeGeneric) nextWords(words.last(), badge, max) else emptyList()
+        return (phrase + fallback).distinctBy { it.lowercase() }.take(max)
     }
 
     fun nextWords(previous: String, badge: String, max: Int = 3): List<String> {
