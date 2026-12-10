@@ -166,6 +166,17 @@ class MainActivity : Activity() {
         root.addView(menuRow("Dictionary & corrections", "Personal words, shortcuts and learned corrections") { renderDictionary() })
         root.addView(menuRow("Privacy & Ana", "Ana connection and local typing protection") { renderPrivacy() })
 
+        root.addView(section("SMS verification codes"))
+        root.addView(infoCard("Ana SMS Autofill", "Fills SMS codes in supported fields. Selecting Ana replaces your current Android Autofill provider. Ana does not save passwords."))
+        root.addView(actionCard("Choose Ana SMS Autofill") {
+            try {
+                startActivity(Intent(android.provider.Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE,
+                    android.net.Uri.parse("package:" + packageName)))
+            } catch (_: android.content.ActivityNotFoundException) {
+                Toast.makeText(this, "Open Android Autofill settings and select Ana SMS codes only.", Toast.LENGTH_LONG).show()
+            }
+        })
+
         root.addView(section("Updates"))
         root.addView(infoCard("Installed version", BuildConfig.VERSION_NAME + " • updates are checked only when you ask"))
         root.addView(actionCard("Check for Ana Keyboard update") {

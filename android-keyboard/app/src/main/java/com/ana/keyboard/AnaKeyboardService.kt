@@ -1314,7 +1314,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
         smartSentenceToken++
         mainHandler.removeCallbacks(smartSentenceRunnable)
         if (explicitAiActionInFlight || !cachedSmartSentenceEnabled || isSensitiveField() || isEmailField() || KeyboardPrefs.incognitoEnabled(this) || !isAppAiAllowed()) return
-        mainHandler.postDelayed(smartSentenceRunnable, 700)
+        mainHandler.postDelayed(smartSentenceRunnable, 350)
     }
 
     private fun currentParagraphCandidate(): SentenceCandidate? {
@@ -1364,7 +1364,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
                         if (currentInputConnection === connection) {
                             showStatus(defaultStatus())
                             if (token != smartSentenceToken) {
-                                mainHandler.postDelayed(smartSentenceRunnable, 900)
+                                mainHandler.postDelayed(smartSentenceRunnable, 350)
                             }
                         }
                         return@post
@@ -1413,7 +1413,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
                     // flight, schedule one fresh check for the latest sentence.
                     if (token != smartSentenceToken && !explicitAiActionInFlight && KeyboardPrefs.smartSentenceCorrectionEnabled(this@AnaKeyboardService)) {
                         mainHandler.removeCallbacks(smartSentenceRunnable)
-                        mainHandler.postDelayed(smartSentenceRunnable, 850)
+                        mainHandler.postDelayed(smartSentenceRunnable, 350)
                     }
                 }
             }

@@ -30,6 +30,18 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".SmsOtpActivity" android:exported="false" />
+
+        <service android:name=".SmsOtpAutofillService"
+            android:exported="true"
+            android:label="Ana SMS codes only"
+            android:permission="android.permission.BIND_AUTOFILL_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.autofill.AutofillService" />
+            </intent-filter>
+            <meta-data android:name="android.autofill" android:resource="@xml/sms_otp_autofill" />
+        </service>
+
         <activity
             android:name=".MicrophonePermissionActivity"
             android:exported="false" />

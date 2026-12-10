@@ -663,5 +663,13 @@
     "changes": [
       "Disable automatic punctuation spaces in protected input, including Android password fields."
     ]
+  },
+  "sms_autofill_and_sentence_latency": {
+    "status": "ci_pending",
+    "changes": [
+      "Optional OTP-only Android Autofill provider for explicitly marked SMS-code fields. User taps the system offer, consents to Play services retrieval, and confirms the destination. No inbox permission or credential saving.",
+      "Reduce cloud sentence correction scheduling and retry delays to 350ms. Network/model response time remains variable."
+    ],
+    "remaining": "Verify API-35 suite and a real SMS delivery and consent flow on Galaxy S26 Ultra. Android Autofill popup first; no inline OTP chip in this implementation."
   }
 }
