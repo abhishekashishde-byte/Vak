@@ -2243,7 +2243,12 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
                 if (message.startsWith("Finishing")) { voiceListening = false; voiceFinalizing = true }
                 showStatus(message)
             }
+            private var lastPreviewAt = -160L
+
             override fun partial(text: String) {
+                val now = SystemClock.uptimeMillis()
+                if (now - lastPreviewAt < 160L) return
+                lastPreviewAt = now
                 if (!valid()) { stopVoiceTyping(false); return }
                 // Preview outside the receiving editor: cancellation cannot erase selected text.
                 showStatus("Heard • ${VoiceLanguage.label(KeyboardPrefs.spokenLanguage(this@AnaKeyboardService))}: ${text.take(180)}")
