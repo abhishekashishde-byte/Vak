@@ -656,5 +656,12 @@
       "Preserve a fuller prior speech preview when a later hypothesis drops words without replacing the remaining words."
     ],
     "blocking_reason": "Existing build delegates recognition to Android SpeechRecognizer. With no attached S26 Ultra or offline recognizer on the emulator, actual accuracy and typing latency are unverified. Earlier preview recovery cannot repair recognition when every hypothesis mishears or omits words."
+  },
+  "password_punctuation_followup": {
+    "status": "ci_pending",
+    "reported": "Punctuation shortcut adds a trailing space after ! when entering passwords.",
+    "changes": [
+      "Disable automatic punctuation spaces in protected input, including Android password fields."
+    ]
   }
 }
