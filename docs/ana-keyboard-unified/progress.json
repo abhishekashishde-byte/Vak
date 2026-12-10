@@ -647,5 +647,14 @@
         "Offer a frequency-ranked continuation of a confident corrected stem before unrelated alternatives, and filter simple English plurals after a or an."
       ]
     }
+  },
+  "say_typing_followup": {
+    "status": "ci_pending",
+    "reported": "Galaxy S26 Ultra drops or substitutes words in Hindi/Hinglish, English and German. Example: kya hua fir hotel ka → kya hotel kawa. Typing also stalls intermittently.",
+    "changes": [
+      "Remove unnecessary editor text queries on normal character taps.",
+      "Preserve a fuller prior speech preview when a later hypothesis drops words without replacing the remaining words."
+    ],
+    "blocking_reason": "Existing build delegates recognition to Android SpeechRecognizer. With no attached S26 Ultra or offline recognizer on the emulator, actual accuracy and typing latency are unverified. Earlier preview recovery cannot repair recognition when every hypothesis mishears or omits words."
   }
 }

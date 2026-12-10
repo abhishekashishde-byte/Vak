@@ -63,6 +63,7 @@ class VoiceRecognitionController(
     private var generation = 0L
     private var backend: Backend? = null
     private var partial = ""
+    private var fullerPartial = ""
     private var done = true
     private var ready = false
     private var stopRequested = false
@@ -98,7 +99,11 @@ class VoiceRecognitionController(
                 override fun onEndOfSpeech() { if (valid()) awaitFinal(token) }
                 override fun onPartialResults(results: Bundle?) {
                     if (!valid()) return
-                    firstText(results).takeIf { it.isNotBlank() }?.let { partial = it; events.partial(it) }
+                    firstText(results).takeIf { it.isNotBlank() }?.let { preview ->
+                        partial = preview
+                        fullerPartial = VoiceDictationPolicy.bestText(preview, fullerPartial)
+                        events.partial(preview)
+                    }
                 }
                 override fun onResults(results: Bundle?) {
                     if (valid()) finish(firstText(results), incomplete = false)
@@ -147,7 +152,8 @@ class VoiceRecognitionController(
     }
     private fun finish(final: String, incomplete: Boolean) {
         if (done) return
-        val text = VoiceDictationPolicy.bestText(final, partial)
+        val preview = VoiceDictationPolicy.bestText(partial, fullerPartial)
+        val text = VoiceDictationPolicy.bestText(final, preview)
         val unconfirmed = incomplete || text != final.trim()
         release()
         if (text.isBlank()) events.failed("No speech was understood. Check the spoken language, microphone access and recognition service.")
@@ -159,7 +165,7 @@ class VoiceRecognitionController(
         startupTimeout?.let(handler::removeCallbacks); startupTimeout = null
         finalTimeout?.let(handler::removeCallbacks); finalTimeout = null
         sessionTimeout?.let(handler::removeCallbacks); sessionTimeout = null
-        val old = backend; backend = null; partial = ""
+        val old = backend; backend = null; partial = ""; fullerPartial = ""
         // Leave the native callback before closing a recognizer that just delivered its final result.
         handler.post { try { old?.close() } catch (_: Exception) {} }
     }

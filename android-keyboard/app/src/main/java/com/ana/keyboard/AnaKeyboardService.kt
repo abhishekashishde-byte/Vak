@@ -1127,7 +1127,7 @@ class AnaKeyboardService : InputMethodService(), AnaKeyboardView.Listener {
                 var typed = code
                 if (code.length == 1 && code[0].isLetter() && keyboard.isShifted()) typed = code.uppercase()
                 val punctuation = typed in setOf(",", ".", "?", "!", ":", ";")
-                val emailPrefixBeforeKey = currentEmailPrefix()
+                val emailPrefixBeforeKey = if (punctuation) currentEmailPrefix() else null
                 val emailDot = typed == "." && (isEmailField() || emailPrefixBeforeKey?.contains('@') == true)
                 val composingCharacter = typed.length == 1 &&
                     (typed[0].isLetter() || (typed == "'" && !composingBuffer.isEmpty))
